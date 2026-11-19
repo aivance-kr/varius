@@ -1,22 +1,27 @@
-# pico — 라즈베리파이 피코 데이터 업로드
+# pico — 라즈베리파이 피코 파일 업로드·관리 가이드
 
 루트 [`../CLAUDE.md`](../CLAUDE.md)의 저장소 공통 규칙을 따른다. 이 문서는 pico 전용 규칙이다.
 
+## 범위
+
+- 이 프로젝트는 **피코 보드에 파일(코드·데이터)을 GUI로 올리고 관리하는 방법**을 다루는 문서 프로젝트다.
+- **Wi-Fi/서버 전송은 범위 밖**이다(사용자가 명시적으로 제외). 되살리지 않는다.
+- 독자는 라즈베리파이 입문자다. 용어는 풀어 쓰고, 단계별로 "성공 확인 방법"을 함께 적는다.
+
 ## 스택
 
-- 보드: Raspberry Pi Pico W / Pico 2 W (무선 없는 Pico는 USB 시리얼 방식만)
-- 펌웨어 언어: **MicroPython** (기본). 고속 샘플링 등 필요 시에만 C/C++ Pico SDK.
-- PC·서버 도구: Python 3 (`mpremote`, `pyserial`)
+- 보드: Raspberry Pi Pico / Pico W / Pico 2 (전 모델 동일 절차)
+- 펌웨어: **MicroPython** (기본). CircuitPython은 대안으로만 언급.
+- 관리 도구: **Thonny**(기본, GUI), VS Code + MicroPico(대안). 터미널 도구(`mpremote` 등)는 문서에서 다루지 않는다.
 
 ## 규칙
 
-- Wi-Fi SSID/비밀번호는 `secrets.py`에만 두고 **커밋 금지**(`.gitignore`). 저장소에는 `secrets.example.py`만 둔다.
-- Pico 코드는 메모리가 작으므로 큰 문자열·응답을 통째로 다루지 않고, `requests` 응답은 항상 `close()`한다.
-- 서버 주소는 `localhost` 대신 LAN IP를 쓴다.
+- 코드 예제는 MicroPython 문법으로 작성하고, 문서에 넣기 전 `python3 -c "import ast; ast.parse(...)"`로 문법을 확인한다.
+- 메뉴 이름은 Thonny 기준 영어(한글) 병기. 버전에 따라 달라질 수 있는 문구는 그 점을 명시한다.
+- Wi-Fi 비밀번호 같은 비밀값을 예제·문서에 넣지 않는다.
 - 코드 주석·문서는 한국어, 식별자는 영어.
 
 ## 검증 (로컬)
 
-- 보드 필요: `mpremote connect list`, `mpremote run main.py`로 실기 동작 확인.
-- 수신 서버: README 6절의 `server.py`를 실행한 뒤 `curl -X POST http://localhost:8000/data -H 'Content-Type: application/json' -d '{"temp_c": 24.5}'`가 204를 반환하는지 확인.
+- 실기(피코 + Thonny)에서 문서 절차를 한 번 따라 해 메뉴 이름·동작이 맞는지 확인한다.
 - CI/CD 없음. 위 검증을 로컬에서 마친 뒤 머지한다.
