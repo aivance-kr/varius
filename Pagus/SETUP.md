@@ -474,7 +474,7 @@ sudo a2enconf php8.2-fpm
 sudo systemctl enable --now php8.2-fpm apache2
 ```
 
-`public/.htaccess`의 `php_value upload_max_filesize`·`post_max_size`는 mod_php 전용이라 PHP-FPM에서는 무시된다. 사진 업로드를 받으려면 `/etc/php/8.2/fpm/php.ini`에서 `upload_max_filesize = 6M`, `post_max_size = 40M`으로 올리고 `sudo systemctl restart php8.2-fpm`으로 반영한다.
+사진 업로드 상한(`upload_max_filesize = 6M`, `post_max_size = 40M`)은 PHP-FPM이 읽는 `public/.user.ini`에 있다(`public/.htaccess`의 `php_value`는 mod_php 전용이라 무시된다). `.user.ini` 변경은 `user_ini.cache_ttl`(기본 300초) 뒤 반영된다. 서버 `php.ini`에서 `user_ini.filename`을 비워 두었다면 `/etc/php/8.2/fpm/php.ini`에 같은 값을 넣고 `sudo systemctl restart php8.2-fpm`으로 반영한다.
 
 `/etc/apache2/sites-available/varius-pagus.conf`에 VirtualHost를 만든다.
 
