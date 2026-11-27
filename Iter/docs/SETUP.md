@@ -120,7 +120,7 @@ composer test     # PHPUnit
 |------|------------|
 | `/auth/google` 리다이렉트 후 `Invalid OAuth state` | 세션 쿠키가 유지되지 않음 — `app.baseURL`이 실제 접속 URL과 일치하는지, 브라우저가 쿠키를 차단하지 않는지 확인 |
 | 콜백 후 400 `OAuth callback failed` | `google.oauth.clientId`/`clientSecret`/`redirectUri` 오타, 또는 Cloud Console에 등록한 리디렉션 URI와 불일치 |
-| zip 업로드 시 413 "파일이 너무 큽니다" | PHP `upload_max_filesize`/`post_max_size`가 500MB보다 작음(mod_php 환경 특히 주의) — `php.ini` 상향 후 재시작 |
+| zip 업로드 시 413 "파일이 너무 큽니다" | PHP `upload_max_filesize`/`post_max_size`가 500MB보다 작음 — PHP-FPM 은 `public/.user.ini` 값을 쓴다(`user_ini.cache_ttl` 기본 300초 뒤 반영). 안 되면 `/etc/php/<버전>/fpm/php.ini` 상향 후 `php<버전>-fpm` 재시작 |
 | zip 업로드 시 422 "zip 파일만 업로드할 수 있습니다" | 확장자가 `.zip`이 아니거나 Takeout이 여러 파트로 분할(`.zip`, `.z01` 등)한 경우 — 파트를 병합하거나 단일 zip으로 재내보내기 |
 | 업로드는 성공했는데 지점이 하나도 안 뜸 | 사진에 위치 정보가 없거나 200장 상한 초과로 잘렸을 수 있음 — 응답의 `totalCandidates`/`capped` 값을 확인 |
 | 429 "요청이 너무 잦습니다" | 사용자당(미로그인 시 IP당) 시간당 업로드 상한(기본 10회) 도달 — `ratelimit.session.per_hour`로 조정 가능 |

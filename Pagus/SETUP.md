@@ -26,7 +26,7 @@
 ### 가상서버(VPS) 환경
 
 - Ubuntu 등 Linux 서버
-- Apache 2.4 + PHP Apache module(mod_php) 또는 Nginx + PHP-FPM
+- Apache 2.4 + PHP-FPM(`mod_proxy_fcgi`) 또는 Nginx + PHP-FPM
 - PHP 8.2 이상 및 MySQL 8.0 이상
 - 도메인 DNS를 서버 IP로 연결할 권한
 - HTTPS 인증서 발급 환경
@@ -419,16 +419,16 @@ mkdir -p writable/session writable/uploads/restaurants
 
 ## 10. 가상서버(VPS)에 배포하기
 
-Linux VPS에서는 Apache(mod_php) 또는 Nginx(PHP-FPM) 중 사용하는 웹 서버에 맞춰 설정한다. 아래의 계정·경로·도메인·PHP 버전은 실제 서버 값으로 교체한다. 두 방식 모두 웹 서버의 document root는 반드시 `Pagus/public/`으로 지정한다.
+Linux VPS에서는 PHP를 PHP-FPM으로 실행하고, 앞단 웹 서버로 Apache 또는 Nginx 중 사용하는 웹 서버에 맞춰 설정한다. 아래의 계정·경로·도메인·PHP 버전은 실제 서버 값으로 교체한다. 두 방식 모두 웹 서버의 document root는 반드시 `Pagus/public/`으로 지정한다.
 
 ### 10.1 서버 준비
 
 1. DNS의 A/AAAA 레코드를 서버 IP로 연결한다.
 2. 다음 두 구성 중 하나를 선택해 설치한다.
-   - Apache 2.4, PHP 8.2 이상, 배포판의 PHP Apache module(mod_php), 필요한 PHP 확장, MySQL, Composer
+   - Apache 2.4(mpm_event + `mod_proxy_fcgi`), PHP 8.2 이상, PHP-FPM, 필요한 PHP 확장, MySQL, Composer
    - Nginx, PHP 8.2 이상, PHP-FPM, 필요한 PHP 확장, MySQL, Composer
 3. 배포 전용 사용자와 애플리케이션 디렉터리를 만든다.
-4. 방화벽에서 HTTP(80)와 HTTPS(443)만 외부에 연다. MySQL(3306)은 외부에 공개하지 않으며, Nginx + PHP-FPM 구성이라면 PHP-FPM 소켓·포트도 외부에 공개하지 않는다.
+4. 방화벽에서 HTTP(80)와 HTTPS(443)만 외부에 연다. MySQL(3306)과 PHP-FPM 소켓·포트는 외부에 공개하지 않는다.
 
 ### 10.2 소스 배포와 환경 설정
 
@@ -462,15 +462,19 @@ kakaolocal.apiKey = 운영_REST_API_키
 kakaomaps.jsKey = 운영_JavaScript_키
 ```
 
-### 10.3 Apache(mod_php) 설정 예시
+### 10.3 Apache + PHP-FPM 설정 예시
 
-Apache를 사용하는 경우 PHP-FPM이나 `fastcgi_pass`를 설정하지 않는다. Apache가 PHP를 처리할 수 있도록 서버 배포판에 맞는 PHP Apache module을 설치·활성화한다. Ubuntu/Debian 계열의 예시는 다음과 같다(실제 PHP 버전에 맞춰 패키지명을 바꾼다).
+Apache는 `.php` 요청을 `mod_proxy_fcgi`로 PHP-FPM 소켓(`/run/php/php8.2-fpm.sock`)에 넘긴다. `a2enconf php8.2-fpm`이 이 연결(`SetHandler "proxy:unix:/run/php/php8.2-fpm.sock|fcgi://localhost"`)을 켠다. Ubuntu/Debian 계열의 예시는 다음과 같다(실제 PHP 버전에 맞춰 패키지명을 바꾼다).
 
 ```bash
-sudo apt install apache2 libapache2-mod-php8.2 php8.2-mysql php8.2-curl php8.2-mbstring php8.2-xml php8.2-intl php8.2-zip
-sudo a2enmod rewrite
-sudo systemctl enable --now apache2
+sudo apt install apache2 php8.2-fpm php8.2-mysql php8.2-curl php8.2-mbstring php8.2-xml php8.2-intl php8.2-zip
+sudo a2dismod php8.2 mpm_prefork 2>/dev/null; sudo a2enmod mpm_event
+sudo a2enmod proxy_fcgi setenvif rewrite
+sudo a2enconf php8.2-fpm
+sudo systemctl enable --now php8.2-fpm apache2
 ```
+
+`public/.htaccess`의 `php_value upload_max_filesize`·`post_max_size`는 mod_php 전용이라 PHP-FPM에서는 무시된다. 사진 업로드를 받으려면 `/etc/php/8.2/fpm/php.ini`에서 `upload_max_filesize = 6M`, `post_max_size = 40M`으로 올리고 `sudo systemctl restart php8.2-fpm`으로 반영한다.
 
 `/etc/apache2/sites-available/varius-pagus.conf`에 VirtualHost를 만든다.
 
@@ -498,7 +502,7 @@ sudo apachectl configtest
 sudo systemctl reload apache2
 ```
 
-배포판에서 PHP가 Apache module이 아닌 다른 방식으로 제공되면 해당 배포판의 Apache-PHP 연동 절차를 따른다. 중요한 조건은 Apache에서 `.php` 파일이 PHP로 처리되고, `public/.htaccess` rewrite가 동작하는 것이다.
+중요한 조건은 Apache에서 `.php` 파일이 PHP-FPM으로 처리되고(`apachectl -M | grep -E 'proxy_fcgi|mpm_event'`), `public/.htaccess` rewrite가 동작하는 것이다.
 
 ### 10.4 Nginx + PHP-FPM 설정 예시
 
@@ -557,7 +561,7 @@ php spark db:seed DatabaseSeeder
 
 - `curl -I https://your-domain.example/`가 정상 HTTP 응답을 반환하는지 확인한다.
 - 선택한 웹 서버와 PHP 실행 방식의 로그에 오류가 없는지 확인한다.
-  - Apache(mod_php): `sudo journalctl -u apache2 -n 100 --no-pager` 및 Apache error log
+  - Apache + PHP-FPM: `sudo journalctl -u apache2 -n 100 --no-pager`, `sudo journalctl -u php8.2-fpm -n 100 --no-pager` 및 Apache error log
   - Nginx + PHP-FPM: `sudo journalctl -u nginx -n 100 --no-pager`, `sudo journalctl -u php8.2-fpm -n 100 --no-pager`
 - 공개 지도, Kakao 키, 운영자 로그인, 사진 업로드, 후기와 문의를 확인한다.
 - `.env`, `app/`, `writable/`, `vendor/`가 HTTP로 직접 다운로드되지 않는지 확인한다.
