@@ -47,6 +47,7 @@ class SupervisedPipeline:
         self._backoff_max = backoff_max
         self._backoff = backoff_base
         self._pipeline: Gst.Pipeline | None = None
+        self._bus_handler_id: int | None = None
         self._restart_source_id: int | None = None
         self._played_once = False
         self._stopped = False
@@ -64,8 +65,25 @@ class SupervisedPipeline:
         if self._restart_source_id is not None:
             GLib.source_remove(self._restart_source_id)
             self._restart_source_id = None
-        if self._pipeline is not None:
-            self._pipeline.set_state(Gst.State.NULL)
+        self._teardown()
+
+    def _teardown(self) -> None:
+        """현재 파이프라인을 멈추고 bus 워치까지 해제한다.
+
+        add_signal_watch()는 bus마다 GstPoll(fd 2개)을 만든다. set_state(NULL)만 하고
+        워치를 남기면 재시작마다 fd가 쌓여, 운영에서 LiveKit 연결 거부로 30초마다
+        재구성되자 약 2시간 만에 한도(1024)에 닿았다.
+        """
+        pipeline = self._pipeline
+        if pipeline is None:
+            return
+        self._pipeline = None
+        pipeline.set_state(Gst.State.NULL)
+        bus = pipeline.get_bus()
+        if self._bus_handler_id is not None:
+            bus.disconnect(self._bus_handler_id)
+            self._bus_handler_id = None
+        bus.remove_signal_watch()
 
     def _try_build_and_play(self) -> None:
         try:
@@ -80,7 +98,7 @@ class SupervisedPipeline:
 
         bus = pipeline.get_bus()
         bus.add_signal_watch()
-        bus.connect("message", self._on_message)
+        self._bus_handler_id = bus.connect("message", self._on_message)
 
         if self._on_built is not None:
             self._on_built(pipeline)
@@ -122,8 +140,7 @@ class SupervisedPipeline:
         # 이미 재시작 예약돼 있으면(연속 에러 메시지 등) 중복 예약하지 않는다.
         if self._stopped or self._restart_source_id is not None:
             return
-        if self._pipeline is not None:
-            self._pipeline.set_state(Gst.State.NULL)
+        self._teardown()
 
         delay = self._backoff
         self._backoff = min(self._backoff * 2, self._backoff_max)
