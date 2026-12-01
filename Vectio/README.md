@@ -189,7 +189,8 @@ vectio pull --file build.tar.gz
 
 ## 개발
 
-개발 규칙, 로컬 검증 명령, 미결정 사항은 [`CLAUDE.md`](CLAUDE.md)를 참고하세요.
+개발 규칙과 로컬 검증 명령은 [`CLAUDE.md`](CLAUDE.md), 세부 설계는
+[설계 문서](docs/superpowers/specs/2026-12-01-vectio-design.md)를 참고하세요.
 
 ## 라이선스
 
