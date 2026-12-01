@@ -599,7 +599,7 @@ fn remove_path(path: &Path) -> io::Result<()> {
 }
 
 /// 경고를 표준 출력에 남긴다. 내용과 파일명은 넘기지 않는다.
-fn warn(message: fmt::Arguments<'_>) {
+pub(super) fn warn(message: fmt::Arguments<'_>) {
     let _ = writeln!(io::stdout(), "경고: {message}");
 }
 
