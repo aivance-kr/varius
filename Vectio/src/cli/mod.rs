@@ -1,5 +1,8 @@
 //! 명령행 인자와 명령 분기.
 
+pub mod client;
+mod list;
+
 use std::{
     fmt,
     io::{self, Write},
@@ -11,6 +14,7 @@ use std::{
 
 use clap::{Args, Parser, Subcommand};
 
+use self::client::Client;
 use crate::{
     server::{ServeError, Server, ServerConfig, addr::validate_bind, store::Limits},
     units::{DEFAULT_MAX_FILE, DEFAULT_MAX_TEXT, DEFAULT_MAX_TOTAL, parse_size, parse_ttl},
@@ -73,6 +77,8 @@ struct Cli {
 enum Command {
     /// 허브 서버를 실행한다
     Serve(ServeArgs),
+    /// 항목 목록을 최신순으로 출력한다
+    List(list::ListArgs),
 }
 
 #[derive(Debug, Args)]
@@ -133,6 +139,10 @@ pub async fn run() -> ExitCode {
     };
     let result = match cli.command {
         Command::Serve(args) => serve(args).await,
+        Command::List(args) => match Client::from_env() {
+            Ok(client) => list::run(args, &client).await,
+            Err(e) => Err(e),
+        },
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
