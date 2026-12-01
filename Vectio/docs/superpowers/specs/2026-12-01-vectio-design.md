@@ -1,10 +1,10 @@
 # Vectio 설계
 
 - 작성일: 2026-12-01
-- 상태: 승인 대기
+- 상태: 승인됨(2026-12-01)
 - 규모: 프로젝트(신규)
 
-이 문서의 **[제안]** 표시는 사용자가 직접 정하지 않고 작성자가 채운 결정이다. 승인 시 함께 확정된다.
+**[제안]** 표시는 작성자가 채우고 사용자가 문서 승인으로 함께 확정한 결정이다.
 
 ## 1. 의도와 목표
 
@@ -41,24 +41,26 @@
 data/
 ├── items/<id>/meta.json
 ├── items/<id>/data
-└── tmp/<id>/            # 업로드 중, 삭제 중
+├── tmp/<id>/            # 업로드 중, 삭제 중
+└── .lock                # 중복 실행 방지
 ```
 
 | 메타데이터 | 설명 |
 |---|---|
-| `id` | UUID v7. 생성 순서 정렬 기준 |
+| `id` | UUID v7. 완료 순서 정렬 기준 |
 | `kind` | `text` / `image` / `file` |
 | `name` | 파일명(NFC). `text`는 `null` |
 | `size` | 바이트 수 |
 | `mime` | 서버가 정한 형식. `file`은 `application/octet-stream` |
 | `preview` | `text`의 앞 200자, 나머지는 `null` |
-| `created_at`, `expires_at` | Unix 밀리초(UTC). 표시할 때만 현지 시각으로 변환 |
+| `created_at`, `expires_at` | Unix 밀리초(UTC). 웹은 현지 시각, CLI는 상대 시간으로 표시 |
 
-- **저장**: `tmp/<id>/`에 `data`와 `meta.json`을 모두 쓰고 `fsync`한 뒤 디렉터리를 `items/<id>`로 `rename`한다.
-  색인 등록과 SSE 알림은 그 다음에 한다.
+- **저장**: 업로드용 임시 ID로 `tmp/<임시 ID>/data`를 받는다. 수신이 끝난 시점에 `id`, `created_at`, `expires_at`을 확정하고
+  `meta.json`을 써서 `fsync`한 뒤 디렉터리를 `items/<id>`로 `rename`하고 부모 디렉터리(`items/`)도 `fsync`한다.
+  색인 등록과 SSE 알림은 그 다음에 한다. 늦게 끝난 큰 파일도 완료 시점에 최신 항목이 된다. [제안]
 - **삭제**: 색인에서 빼고 `tmp/`로 `rename`한 뒤 지운다. 전송 중인 다운로드는 열린 핸들로 끝까지 진행된다.
 - **기동**: `tmp/`를 비우고 `items/`를 읽어 색인을 만든다. 손상된 항목은 ID만 경고로 남기고 건너뛰며 자동 삭제하지 않는다.
-- **만료**: `expires_at`은 생성 시 확정한다. 지난 항목은 정리 전이라도 조회되지 않으며 60초마다 실제로 삭제한다. [제안]
+- **만료**: `expires_at`은 업로드 완료 시 확정한다. 지난 항목은 정리 전이라도 조회되지 않으며 60초마다 실제로 삭제한다. [제안]
 - **중복 실행 방지**: `data/`에 잠금 파일을 잡아 두 프로세스가 같은 디렉터리를 쓰지 못하게 한다. [제안]
 - **권한**: 디렉터리 `0700`, 파일 `0600`(Unix).
 
@@ -85,6 +87,8 @@ data/
 - 전체 용량은 청크마다 예약해 동시 업로드에서도 넘지 않게 하고, 실패하면 예약을 되돌린다.
 - 청크 스트림에서 상한 검사와 예약을 한 뒤 `StreamReader` → `tokio::io::copy`로 쓴다.
 - 60초 동안 데이터가 오지 않는 업로드는 중단한다. [제안]
+- 업로드 요청 바디 전체는 `--max-file`과 `--max-text` 중 큰 값 + 64KB로 제한하고 `kind`는 16B, `name`은 4KB까지만 읽는다.
+  길이 제한 없이 필드를 통째로 읽지 않는다. [제안]
 
 ## 5. HTTP API
 
@@ -94,7 +98,7 @@ data/
 | `GET /api/v1/items` | 최신순 목록. `kind`(쉼표 구분), `name`, `limit`(기본 100, 최대 500), `before`(ID) |
 | `POST /api/v1/items` | 업로드. `multipart` 필드 순서는 `kind`, `name`(선택), `content`. `201`과 항목 반환 |
 | `GET /api/v1/items/{id}` | 메타데이터 |
-| `GET /api/v1/items/{id}/content` | 원본. 기본 `attachment`, `?inline=1`은 `image`만 허용 |
+| `GET /api/v1/items/{id}/content` | 원본. 기본 `attachment`, `?inline=1`은 `image`만 허용(아니면 `INVALID_REQUEST`) |
 | `DELETE /api/v1/items/{id}` | 삭제. `204` |
 | `GET /api/v1/events` | SSE |
 
@@ -104,7 +108,7 @@ data/
 | 상태 | 코드 |
 |---|---|
 | 400 | `INVALID_REQUEST` |
-| 403 | `HOST_NOT_ALLOWED`, `ORIGIN_NOT_ALLOWED` |
+| 403 | `PEER_NOT_ALLOWED`, `HOST_NOT_ALLOWED`, `ORIGIN_NOT_ALLOWED` |
 | 404 | `NOT_FOUND` |
 | 408 | `UPLOAD_TIMEOUT` |
 | 413 | `ITEM_TOO_LARGE` |
@@ -131,14 +135,19 @@ vectio serve --bind <주소:포트>... [--ttl 24h] [--allow-host <이름>]... [-
 ### 보안
 
 - **인증**: 앱 자체 인증은 없다. 접근 제어는 Tailscale ACL에 맡긴다. 허브에 접속할 수 있는 기기는 모든 항목을
-  읽고 삭제할 수 있다.
+  읽고 삭제할 수 있다. **허브 서버의 다른 로컬 계정도 HTTP로 같은 권한을 가진다.** 파일 권한으로는 막을 수 없으므로
+  신뢰하는 계정만 있는 개인 서버를 전제로 한다.
+- **접속 상대**: 상대 IP가 루프백 또는 Tailscale 대역이 아니면 `PEER_NOT_ALLOWED`로 거부한다. Linux는 다른 인터페이스로
+  들어온 Tailscale 주소행 패킷도 받을 수 있어 바인딩 검사만으로는 부족하다. SNAT을 끈 서브넷 라우터를 거친 접속은
+  지원하지 않는다. [제안]
 - **Host**: 바인딩 주소는 포트까지 일치해야 하고, `--allow-host` 이름은 포트가 없거나 바인딩 포트여야 한다.
   대소문자와 끝의 점은 무시한다. 루프백 바인딩이면 `localhost`도 허용한다.
 - **Origin**: `POST`/`DELETE`에 있으면 허용된 Host의 `http` 주소이거나, `--allow-host` 이름의 기본 포트 `https` 주소여야 한다.
   없으면 CLI로 보고 허용하고 `null`은 거부한다. CORS 헤더는 보내지 않는다.
 - **헤더**: 모든 응답에 `nosniff`, `Referrer-Policy: no-referrer`, `frame-ancestors 'none'`을 적용한다.
   UI의 CSP는 `default-src 'none'`에서 시작해 필요한 것만 허용하고 인라인 스크립트·스타일은 요청별 nonce를 쓴다.
-  원본 응답에는 `Content-Security-Policy: sandbox`와 `Cache-Control: private, no-store`를 붙인다. [제안]
+  `base-uri 'none'`과 `form-action 'none'`도 지정한다. 원본 응답에는 `Content-Security-Policy: sandbox`,
+  `Cache-Control: private, no-store`, `Cross-Origin-Resource-Policy: same-origin`을 붙인다. [제안]
 - 프록시 헤더(`Tailscale-User-*`, `X-Forwarded-*`)는 쓰지 않는다.
 
 ## 7. CLI
@@ -153,13 +162,14 @@ vectio serve --bind <주소:포트>... [--ttl 24h] [--allow-host <이름>]... [-
 | `pull --clipboard` | 최신 텍스트 또는 이미지를 OS 클립보드에 넣기 |
 | `pull --file <이름>` | 최신 파일·이미지를 현재 디렉터리에 저장 |
 | `pull --file <이름> --output <경로> --force` | 저장 위치 지정, 덮어쓰기 허용 |
-| `list [--limit 50]` | 최신순 목록. 이름·미리보기의 제어 문자는 치환 |
+| `list [--limit 50]` | 최신순 목록. 시각은 상대 시간("3분 전")으로 표시. 이름·미리보기의 제어 문자는 치환 |
 
 - 입력 우선순위는 `--clipboard` → 인자(`--text`/`--file` 포함) → `stdin`이며 동시에 지정한 옵션은 사용법 오류다.
 - `--name`이 없는 `stdin`은 앞부분을 보고 이미지면 `file`, 아니면 `text`로 보낸다. 텍스트 상한까지만 읽어 UTF-8을
   확인하고, 텍스트가 아니면 `--name`을 안내하며 종료한다. 빈 입력은 오류다.
 - 내려받기는 대상 디렉터리의 임시 파일에 쓰고 완료 후 옮긴다. `--force`가 없으면 원자적으로 덮어쓰기를 막는다.
 - `--output`이 기존 디렉터리면 그 안에 저장한다. 서버가 준 이름을 쓸 때만 현재 OS 규칙에 맞게 정리한다.
+- Unix에서 받은 파일의 권한은 `0666`에 umask를 적용한 값이다(임시 파일 기본값 `0600`을 남기지 않는다). [제안]
 - 종료 코드는 성공 0, 실행 오류 1, 사용법 오류 2다.
 - 연결 제한 시간 5초, 전송 전체 제한 시간은 두지 않는다. 시스템 프록시와 리다이렉트를 쓰지 않는다. [제안]
 - 클립보드 이미지 다운로드는 100MB, 디코딩은 16384×16384·512MB로 제한한다. [제안]
@@ -187,6 +197,8 @@ vectio serve --bind <주소:포트>... [--ttl 24h] [--allow-host <이름>]... [-
 - 텍스트 복사는 본문 전체를 대상으로 한다. 사용자 동작 안에서 복사할 수 있도록 미리보기보다 긴 본문은
   펼칠 때 먼저 불러오고, HTTP에서는 `execCommand`와 수동 선택으로 대체한다.
 - 사용자 데이터는 모두 `textContent`로 출력한다.
+- 숨겨진 탭은 SSE를 닫고 다시 보일 때 연결과 목록을 갱신한다(HTTP/1.1의 출처당 연결 수 제한). [제안]
+- 만료 시각이 지난 항목은 `removed` 이벤트를 기다리지 않고 숨긴다. [제안]
 
 ## 9. 배포
 
@@ -205,17 +217,18 @@ deploy/
   root로 실행하거나 경로에 공백·`%`가 있으면 중단한다.
 - `vectio.env`가 없어도 동작한다. 포트 8080, TTL 24h, 허용 이름은 `hostname` 값, 데이터는 `Vectio/data/`(gitignore)다.
   `serve.sh`가 직접 환경 파일을 읽으므로 수동 실행과 systemd 실행 결과가 같다.
+- 갱신은 `git pull`, `cargo build --release`, `sudo systemctl restart vectio` 순으로 한다.
 - HTTPS는 `vectio.env`에서 루프백 바인딩과 전체 MagicDNS 이름을 추가하고 `sudo tailscale serve --bg 8080`을 실행한다.
 - 유닛은 `tailscaled.service` 이후 시작하고 `Restart=on-failure`, `RestartSec=5`, `UMask=0077`, `NoNewPrivileges=true`를 둔다.
 
 ## 10. 추가 의존성
 
 기존 목록에 `serde`(`derive`), `serde_json`, `uuid`(`v4`, `v7`), `tempfile`을 더한다. 잠금은 Rust 표준 라이브러리의
-`File::try_lock`을 쓰며 이에 따라 최소 Rust 버전은 1.89가 된다. SSE는 `futures-util`로 `broadcast` 수신기를 감싼다.
+`File::try_lock`을 쓴다. 이 함수와 `uuid` 1.29.3이 모두 1.89를 요구하므로 최소 Rust 버전은 1.89다. SSE는 `futures-util`로 `broadcast` 수신기를 감싼다.
 
 ## 11. 테스트와 완료 기준
 
-- 단위: 크기·기간 파싱, 파일명 정리(경로 탈출, NFD 한글, Windows 예약 이름), 시그니처, Host/Origin, 바인딩 주소 검사
+- 단위: 크기·기간 파싱, 파일명 정리(경로 탈출, NFD 한글, Windows 예약 이름), 시그니처, Host/Origin, 바인딩 주소, 접속 상대 주소 검사
 - 저장소: 원자적 저장, 재시작 복구, 손상 항목, 만료, 동시 업로드 전체 상한, 중단 시 예약·임시 파일 회수
 - HTTP: 실제 서버(루프백 포트 0)를 띄워 모든 경로와 오류 코드, SSE 추가·삭제·종료 검증
 - CLI: 실제 바이너리를 실행해 파이프, 파일/텍스트 판별, 원본 일치, 덮어쓰기 방지, 종료 코드 검증

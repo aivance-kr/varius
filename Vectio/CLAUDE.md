@@ -31,6 +31,10 @@ Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 �
 | `image` | `png`(기본 features 끔) | 클립보드 RGBA ↔ PNG 변환 |
 | `futures-util` | — | 스트림 변환(`TryStreamExt::map_err` 등) |
 | `unicode-normalization` | — | 파일명 NFC 정규화(macOS와 Windows/Linux 간 한글 파일명 일치) |
+| `serde` | `derive` | API·메타데이터 직렬화 |
+| `serde_json` | — | `meta.json`, API 응답 |
+| `uuid` | `v4`, `v7` | 항목 ID(v7), CSP nonce(v4) |
+| `tempfile` | — | CLI 다운로드 임시 파일, 테스트 임시 디렉터리 |
 
 `Cargo.toml` 의존성 기준(2026-12-01에 `cargo check`로 macOS arm64에서 컴파일을 확인.
 Windows·Linux 빌드는 미검증):
@@ -44,12 +48,16 @@ futures-util = "0.3.34"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 reqwest = { version = "0.13.5", features = ["multipart", "stream"] }
 rust-embed = "8.14.0"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tempfile = "3.27.0"
 tokio = { version = "1.54.1", features = ["full"] }
 tokio-util = { version = "0.7.20", features = ["io"] }
 unicode-normalization = "0.1.26"
+uuid = { version = "1.29.3", features = ["v4", "v7"] }
 ```
 
-- 패키지·바이너리 이름은 소문자 `vectio`, 에디션은 2024, 최소 Rust 버전은 1.89(설계 문서 10장의 `uuid`와 표준 라이브러리 `File::try_lock` 기준).
+- 패키지·바이너리 이름은 소문자 `vectio`, 에디션은 2024, 최소 Rust 버전은 1.89(`uuid`와 표준 라이브러리 `File::try_lock` 기준).
 - 실행 파일이므로 `Cargo.lock`을 커밋하고 `target/`은 gitignore한다.
 - `reqwest` 기본 TLS가 `aws-lc-sys`를 끌어오므로 빌드에 C 컴파일러가 필요하다.
 - 웹 UI는 `assets/index.html` 한 파일(바닐라 HTML/CSS/JS)로 유지한다. 프런트엔드 빌드 도구를 들이지 않고,
@@ -170,11 +178,11 @@ Vectio/
   `tokio::fs::read`, `Field::bytes()`, `Response::bytes()`를 쓰지 않는다.
 - **서버 수신**: `Multipart`의 `Field`는 `AsyncRead`가 아니라 `Stream`이다. `map_err(io::Error::other)` 후
   `tokio_util::io::StreamReader`로 감싸야 `tokio::io::copy`로 디스크에 바로 쓸 수 있다.
-  `copy`에 넘기기 전에 `take(최대 크기 + 1)`을 적용하고, 최대 크기를 넘으면 임시 파일을 지우고 거부한다.
+  감싸기 전의 청크 스트림에서 항목 상한 검사와 전체 용량 예약을 하고, 넘으면 임시 파일을 지우고 거부한다.
 - **CLI 송신**: `tokio::fs::File` → `ReaderStream` → `reqwest::Body::wrap_stream`.
 - **CLI 수신**: `Response::bytes_stream()`(또는 `chunk()`)으로 받아 임시 파일에 쓰고 완료 후 `rename`한다.
-- axum의 기본 요청 바디 제한은 **2MB**다. 업로드 라우트에는 `DefaultBodyLimit`를 명시적으로 조정하고,
-  대신 애플리케이션 차원의 최대 크기를 위 방식으로 강제한다.
+- axum의 기본 요청 바디 제한은 **2MB**다. 업로드 라우트에는 `DefaultBodyLimit::max`로 최대 항목 크기 + 64KB를 지정하고,
+  항목 크기는 위 방식으로 강제한다. `disable()`은 쓰지 않으며 `kind`·`name` 필드도 길이를 제한해 읽는다.
 - 업로드가 중단되거나 실패하면 임시 파일을 지운다. 비정상 종료로 남은 임시 파일은 기동 시 정리한다.
 - CLI 파일 업로드는 `reqwest::multipart::Part::stream_with_length`로 길이를 함께 보낸다.
   `stdin` 파이프는 길이를 알 수 없으므로 길이 없는 스트림으로 보낸다.
@@ -247,6 +255,9 @@ Tailscale이 네트워크 경계와 전송 암호화를 담당하지만, 그것�
 
 - **`0.0.0.0`/`::`에 바인딩하지 않는다.** `--bind`로 받은 Tailscale 인터페이스 주소에만 연다
   (`tailscale serve` 프록시와 개발·테스트용 `127.0.0.1`은 허용).
+- **접속 상대 IP도 검사한다.** 루프백과 Tailscale 대역만 허용한다. Linux에서는 Tailscale 주소에만 바인딩해도
+  다른 인터페이스로 들어온 패킷을 받을 수 있다.
+- 허브 서버의 다른 로컬 계정도 HTTP로 모든 항목에 접근할 수 있다. 개인 서버를 전제로 한다.
 - `Origin`은 스킴까지 비교한다. 허용된 호스트의 HTTP 주소와 HTTPS(`tailscale serve`) 주소만 허용한다.
 - **프록시가 붙이는 헤더(`Tailscale-User-*`, `X-Forwarded-*`)를 인증에 쓰지 않는다.** HTTP 직접 접속이나 서버의 로컬 프로세스가
   같은 헤더를 위조할 수 있다.
@@ -296,5 +307,5 @@ cargo build --release
 
 ## 설계 문서
 
-미결정 사항에 대한 결정은 [설계 문서](docs/superpowers/specs/2026-12-01-vectio-design.md)(승인 대기)에 정리했다.
+미결정 사항에 대한 결정은 [설계 문서](docs/superpowers/specs/2026-12-01-vectio-design.md)(승인됨)에 정리했다.
 이 문서와 설계 문서가 다르면 설계 문서를 따른다.

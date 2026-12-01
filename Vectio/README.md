@@ -172,11 +172,14 @@ vectio pull --file build.tar.gz
 | [`arboard`](https://docs.rs/arboard), [`image`](https://docs.rs/image) | OS 클립보드 텍스트·이미지 처리 |
 | [`futures-util`](https://docs.rs/futures-util) | 스트림 변환 |
 | [`unicode-normalization`](https://docs.rs/unicode-normalization) | OS 간 한글 파일명 일치 |
+| [`serde`](https://docs.rs/serde), [`serde_json`](https://docs.rs/serde_json) | 메타데이터와 API 직렬화 |
+| [`uuid`](https://docs.rs/uuid) | 항목 ID |
+| [`tempfile`](https://docs.rs/tempfile) | 다운로드 임시 파일 |
 | [Tailscale](https://tailscale.com/) | 기기 간 암호화 네트워크 |
 
 ## 준비물
 
-- Rust 1.89 이상과 Cargo(설계된 의존성 조합이 요구하는 최소 버전), C 컴파일러
+- Rust 1.89 이상과 Cargo(현재 의존성 조합이 요구하는 최소 버전), C 컴파일러
 - 서버와 각 PC에 Tailscale 설치 및 같은 tailnet 로그인, MagicDNS 활성화
 
 ## 보안
@@ -184,6 +187,8 @@ vectio pull --file build.tar.gz
 - tailnet 내부 전용입니다. 공인 인터넷이나 Tailscale Funnel로 공개하지 않습니다.
 - 서버는 모든 인터페이스(`0.0.0.0`)가 아니라 Tailscale 주소에만 바인딩합니다.
   HTTPS를 구성할 때만 루프백(`127.0.0.1`)을 추가합니다.
+- 접속한 기기의 주소도 검사해 tailnet과 루프백이 아니면 거부합니다.
+- 앱 자체 인증은 없습니다. 허브에 접속할 수 있는 tailnet 기기와 **허브 서버의 다른 로컬 계정**은 모든 항목을 읽고 지울 수 있습니다.
 - HTTP로 접속하면 브라우저의 Clipboard API를 쓸 수 없어 텍스트를 호환 방식으로 복사합니다.
   브라우저에 따라 수동 복사가 필요할 수 있습니다.
 
