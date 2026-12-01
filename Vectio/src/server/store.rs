@@ -327,6 +327,10 @@ impl Inner {
         let tmp_dir = dir.join("tmp");
         for sub in [&items_dir, &tmp_dir] {
             disk::create_dir_all(sub)?;
+            // 링크를 따라가 저장소 밖의 파일을 지우거나 권한을 바꾸지 않는다
+            if !std::fs::symlink_metadata(sub)?.is_dir() {
+                return Err(io::Error::from(io::ErrorKind::NotADirectory).into());
+            }
             disk::restrict_dir(sub)?;
         }
         clear_dir(&tmp_dir)?;
@@ -1261,6 +1265,22 @@ mod tests {
         let again = Store::open(&f.path(""), LIMITS, TTL, f.clock.clone()).await;
         assert!(matches!(again, Err(StoreError::Locked)));
         f.reopen().await;
+    }
+
+    /// 링크를 따라가면 기동 시 정리가 저장소 밖의 파일을 지운다.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn 하위_디렉터리가_링크면_열지_않는다() {
+        for sub in ["items", "tmp"] {
+            let dir = tempfile::tempdir().unwrap();
+            let outside = tempfile::tempdir().unwrap();
+            fs::write(outside.path().join("keep"), b"x").unwrap();
+            std::os::unix::fs::symlink(outside.path(), dir.path().join(sub)).unwrap();
+            let clock = Arc::new(TestClock(AtomicU64::new(START)));
+            let opened = Store::open(dir.path(), LIMITS, TTL, clock).await;
+            assert!(matches!(opened, Err(StoreError::Io(_))), "{sub}");
+            assert!(outside.path().join("keep").exists(), "{sub}");
+        }
     }
 
     #[cfg(unix)]
