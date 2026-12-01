@@ -30,7 +30,7 @@ pub fn default_name(id: &str, image: Option<ImageType>) -> String {
 
 /// 서버가 준 이름을 로컬에 저장할 수 있는 파일명으로 바꾼다. 남는 이름이 없으면 `file`이다.
 pub fn local_name(name: &str, windows: bool) -> String {
-    let mut name = strip(name);
+    let mut name = strip(name).replace(is_bidi_control, "");
     if windows {
         name = name.replace(['<', '>', ':', '"', '|', '?', '*'], "_");
     }
@@ -49,9 +49,19 @@ pub fn local_name(name: &str, windows: bool) -> String {
     name
 }
 
-/// 터미널에 출력할 문자열의 제어 문자를 U+FFFD로 바꾼다.
+/// 터미널에 출력할 문자열의 제어 문자와 양방향 제어 문자를 U+FFFD로 바꾼다.
 pub fn display_safe(s: &str) -> String {
-    s.replace(char::is_control, "\u{fffd}")
+    s.replace(|c: char| c.is_control() || is_bidi_control(c), "\u{fffd}")
+}
+
+/// 글자 순서를 바꿔 확장자를 위장할 수 있는 양방향 제어 문자인지 확인한다.
+///
+/// 결합 이모지를 깨뜨리지 않도록 서식 문자 전체가 아니라 이 범위만 다룬다.
+fn is_bidi_control(c: char) -> bool {
+    matches!(
+        c,
+        '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
+    )
 }
 
 /// 마지막 경로 성분만 남기고 제어 문자를 지운다. 올린 OS를 알 수 없으므로 `/`와 `\`를 모두 구분자로 본다.
@@ -84,11 +94,23 @@ fn trim_windows_end(name: &mut String) {
 fn is_windows_reserved(name: &str) -> bool {
     let stem = name.split('.').next().unwrap_or_default().trim_end();
     let upper = stem.to_ascii_uppercase();
-    match upper.as_bytes() {
-        b"CON" | b"PRN" | b"AUX" | b"NUL" => true,
-        [b'C', b'O', b'M', digit] | [b'L', b'P', b'T', digit] => matches!(digit, b'1'..=b'9'),
-        _ => false,
+    if matches!(
+        upper.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) {
+        return true;
     }
+    // Windows는 위 첨자 ¹²³도 포트 번호로 해석한다
+    upper
+        .strip_prefix("COM")
+        .or_else(|| upper.strip_prefix("LPT"))
+        .is_some_and(|port| {
+            let mut chars = port.chars();
+            matches!(
+                (chars.next(), chars.next()),
+                (Some('1'..='9' | '¹' | '²' | '³'), None)
+            )
+        })
 }
 
 #[cfg(test)]
@@ -228,5 +250,38 @@ mod tests {
         assert_eq!(display_safe("한글 📦.txt"), "한글 📦.txt");
         // DEL과 C1 제어 문자(U+009B는 CSI)
         assert_eq!(display_safe("\u{7f}\u{9b}31m"), "\u{fffd}\u{fffd}31m");
+    }
+
+    #[test]
+    fn 로컬_이름_특수_장치() {
+        for name in ["COM¹", "com².txt", "LPT³", "lpt¹", "CONIN$", "conout$.log"] {
+            assert_eq!(local_name(name, true), format!("_{name}"));
+            assert_eq!(local_name(name, false), name);
+        }
+        for name in ["COM⁴", "COM¹1", "CONIN", "CONERR$"] {
+            assert_eq!(local_name(name, true), name);
+        }
+    }
+
+    #[test]
+    fn 양방향_제어_문자() {
+        for c in [
+            '\u{61c}', '\u{200e}', '\u{200f}', '\u{202a}', '\u{202e}', '\u{2066}', '\u{2069}',
+        ] {
+            assert_eq!(display_safe(&format!("a{c}gpj.exe")), "a\u{fffd}gpj.exe");
+            for windows in [true, false] {
+                assert_eq!(local_name(&format!("a{c}gpj.exe"), windows), "agpj.exe");
+                assert_eq!(local_name(&format!(".{c}."), windows), "file");
+            }
+            assert_eq!(local_name(&format!("C{c}ON"), true), "_CON");
+            // 저장되는 원래 이름은 바꾸지 않는다
+            let raw = format!("a{c}b");
+            assert_eq!(sanitize_upload(&raw), Some(raw));
+        }
+        // 범위 바로 밖과 결합 이모지(U+200D)는 그대로 둔다
+        for keep in ["👨\u{200d}👩\u{200d}👧.png", "a\u{202f}b", "a\u{2065}b"] {
+            assert_eq!(display_safe(keep), keep);
+            assert_eq!(local_name(keep, true), keep);
+        }
     }
 }
