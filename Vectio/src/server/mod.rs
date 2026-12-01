@@ -2,6 +2,7 @@
 
 pub mod addr;
 pub mod error;
+mod events;
 mod guard;
 mod receive;
 mod routes;
@@ -226,6 +227,7 @@ pub fn router(state: AppState, limits: Limits) -> Router {
             get(routes::show).delete(routes::remove),
         )
         .route("/api/v1/items/{id}/content", get(routes::content))
+        .route("/api/v1/events", get(events::events))
         .fallback(async || ApiError::not_found("경로가 없습니다"))
         .method_not_allowed_fallback(async || ApiError::method_not_allowed())
         .layer(middleware::from_fn(log_request))
