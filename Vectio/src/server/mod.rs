@@ -3,6 +3,7 @@
 pub mod addr;
 pub mod error;
 mod receive;
+mod routes;
 pub mod store;
 mod upload;
 
@@ -20,7 +21,7 @@ use axum::{
     extract::{DefaultBodyLimit, Request},
     middleware::{self, Next},
     response::Response,
-    routing::post,
+    routing::get,
 };
 use tokio::{
     net::TcpListener,
@@ -215,8 +216,15 @@ pub fn router(state: AppState, limits: Limits) -> Router {
     Router::new()
         .route(
             "/api/v1/items",
-            post(upload::upload).layer(DefaultBodyLimit::max(max_body)),
+            get(routes::list)
+                .post(upload::upload)
+                .layer(DefaultBodyLimit::max(max_body)),
         )
+        .route(
+            "/api/v1/items/{id}",
+            get(routes::show).delete(routes::remove),
+        )
+        .route("/api/v1/items/{id}/content", get(routes::content))
         .fallback(async || ApiError::not_found("경로가 없습니다"))
         .method_not_allowed_fallback(async || ApiError::method_not_allowed())
         .layer(middleware::from_fn(log_request))

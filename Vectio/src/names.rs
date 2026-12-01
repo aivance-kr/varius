@@ -20,12 +20,16 @@ pub fn sanitize_upload(raw: &str) -> Option<String> {
 
 /// 이름이 없는 항목의 이름을 ID로 만든다.
 pub fn default_name(id: &str, image: Option<ImageType>) -> String {
-    let start = id.len().saturating_sub(ID_SUFFIX_LEN);
-    let suffix = id.get(start..).unwrap_or(id);
+    let suffix = id_suffix(id);
     match image {
         Some(image) => format!("image-{suffix}.{}", image.ext()),
         None => format!("file-{suffix}"),
     }
+}
+
+/// 텍스트 항목을 내려받을 때 쓰는 이름을 만든다.
+pub fn text_name(id: &str) -> String {
+    format!("text-{}.txt", id_suffix(id))
 }
 
 /// 서버가 준 이름을 로컬에 저장할 수 있는 파일명으로 바꾼다. 남는 이름이 없으면 `file`이다.
@@ -52,6 +56,11 @@ pub fn local_name(name: &str, windows: bool) -> String {
 /// 터미널에 출력할 문자열의 제어 문자와 양방향 제어 문자를 U+FFFD로 바꾼다.
 pub fn display_safe(s: &str) -> String {
     s.replace(|c: char| c.is_control() || is_bidi_control(c), "\u{fffd}")
+}
+
+fn id_suffix(id: &str) -> &str {
+    let start = id.len().saturating_sub(ID_SUFFIX_LEN);
+    id.get(start..).unwrap_or(id)
 }
 
 /// 글자 순서를 바꿔 확장자를 위장할 수 있는 양방향 제어 문자인지 확인한다.
@@ -163,6 +172,8 @@ mod tests {
         let id = "01890000-0000-7000-8000-00003fa91c02";
         assert_eq!(default_name(id, Some(ImageType::Png)), "image-3fa91c02.png");
         assert_eq!(default_name(id, None), "file-3fa91c02");
+        assert_eq!(text_name(id), "text-3fa91c02.txt");
+        assert_eq!(text_name(""), "text-.txt");
     }
 
     #[test]
