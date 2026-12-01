@@ -1,0 +1,308 @@
+# Vectio 프로젝트 가이드
+
+> 저장소 공통 규칙은 [`../CLAUDE.md`](../CLAUDE.md)에서 상속된다(PR 없이 직접 머지, CI/CD 없음·로컬 검증).
+> 이 파일은 `Vectio/` 프로젝트 고유의 스택·아키텍처·규칙만 다룬다.
+> Rust 프로젝트이므로 전역 PHP 규칙(코드 스타일·PHPStan·PHPUnit·타임존 등)은 적용하지 않는다.
+
+## 프로젝트 개요
+
+Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 초고속 공유하는 Rust 기반 셀프호스팅 허브.
+
+> A fast, self-hosted file and clipboard sharing hub over Tailscale, built in Rust with both Web UI and CLI.
+
+- **목적**: 같은 tailnet에 속한 서버와 PC 사이의 파일·클립보드 공유. 공인 인터넷 공개 서비스가 아니다.
+- **형태**: 바이너리 하나(`vectio`)가 서버(`serve`)와 CLI 클라이언트(`push`/`pull`/`list`)를 겸한다.
+- **클립보드**: 텍스트와 이미지를 명시적으로 올리고 받는다. OS 클립보드 자동 동기화는 하지 않는다.
+- **실행 환경**: 서버는 우분투 서버에서 systemd로 상주한다. 클라이언트(CLI·웹)는 macOS, Windows, 우분투 서버를 모두 지원한다.
+- **현재 상태**: 설계 단계. 아직 소스 코드가 없다. "확정 사항"과 "미결정 사항"을 구분해서 읽고,
+  미결정 사항은 임의로 정하지 말고 사용자에게 확인한 뒤 이 문서에 반영한다.
+
+## 기술 스택 (확정)
+
+| 크레이트 | features | 용도 |
+|---|---|---|
+| `clap` | `derive` | `serve`·`push`·`pull`·`list` 서브커맨드, 파이프(`stdin`) 입력 처리 |
+| `axum` | `multipart`, `macros` | 웹 UI 서빙, 대용량 파일 스트리밍 수신, SSE(`axum::response::Sse`) 실시간 푸시 |
+| `tokio` | `full` | 비동기 I/O(`tokio::fs::File`), 만료 파일 백그라운드 삭제(`tokio::time::interval`) |
+| `tokio-util` | `io` | 파일 스트림(`ReaderStream`)을 응답 바디로 메모리 부하 없이 직결 |
+| `reqwest` | `multipart`, `stream` | CLI에서 파일을 메모리에 다 올리지 않고 디스크에서 바로 스트리밍 전송 |
+| `rust-embed` | — | `assets/index.html`을 컴파일 시 바이너리에 포함해 단일 실행 파일로 빌드 |
+| `arboard` | `wayland-data-control` | CLI에서 OS 클립보드의 텍스트·이미지 읽기/쓰기 |
+| `image` | `png`(기본 features 끔) | 클립보드 RGBA ↔ PNG 변환 |
+| `futures-util` | — | 스트림 변환(`TryStreamExt::map_err` 등) |
+| `unicode-normalization` | — | 파일명 NFC 정규화(macOS와 Windows/Linux 간 한글 파일명 일치) |
+
+`Cargo.toml` 의존성 기준(2026-12-01에 `cargo check`로 macOS arm64에서 컴파일을 확인.
+Windows·Linux 빌드는 미검증):
+
+```toml
+[dependencies]
+arboard = { version = "3.7.0", features = ["wayland-data-control"] }
+axum = { version = "0.8.9", features = ["multipart", "macros"] }
+clap = { version = "4.6.10", features = ["derive"] }
+futures-util = "0.3.34"
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+reqwest = { version = "0.13.5", features = ["multipart", "stream"] }
+rust-embed = "8.14.0"
+tokio = { version = "1.54.1", features = ["full"] }
+tokio-util = { version = "0.7.20", features = ["io"] }
+unicode-normalization = "0.1.26"
+```
+
+- 패키지·바이너리 이름은 소문자 `vectio`, 에디션은 2024, 최소 Rust 버전은 1.88(위 의존성 조합 기준).
+- 실행 파일이므로 `Cargo.lock`을 커밋하고 `target/`은 gitignore한다.
+- `reqwest` 기본 TLS가 `aws-lc-sys`를 끌어오므로 빌드에 C 컴파일러가 필요하다.
+- 웹 UI는 `assets/index.html` 한 파일(바닐라 HTML/CSS/JS)로 유지한다. 프런트엔드 빌드 도구를 들이지 않고,
+  외부 CDN에 의존하지 않는다.
+- 위 목록 밖의 크레이트는 필요해진 시점에 이유를 밝히고 추가한다.
+
+## 사용 시나리오 (확정)
+
+### 서버
+
+```bash
+vectio serve --bind "$(tailscale ip -4):8080" --ttl 24h --allow-host ubuntu-server
+```
+
+- `--bind`는 여러 번 지정할 수 있다. 기본 구성은 Tailscale IPv4 주소 하나이며, HTTPS 구성에서는 루프백을 추가한다.
+- `--bind`는 Tailscale IPv4 주소와 포트, `--ttl`은 항목 만료 시간이다. 포트 8080, 만료 24시간을 기준 구성으로 한다.
+- `--allow-host`는 `Host` 헤더로 허용할 MagicDNS 이름이다. 여러 번 지정할 수 있고, 바인딩한 주소는 항상 허용한다.
+  짧은 이름과 전체 이름(`ubuntu-server.<tailnet>.ts.net`)은 서로 다른 값이므로 쓰는 이름을 모두 등록한다.
+- 바인딩은 IP로, 접속은 MagicDNS 이름으로 한다.
+- 웹 UI와 API를 같은 포트에서 제공한다.
+- Tailscale이 올라오기 전에는 해당 주소에 바인딩할 수 없다. 실패를 명확한 오류로 알리고
+  `0.0.0.0`으로 대체하지 않는다.
+
+#### HTTPS (선택, 웹 UI 이미지 복사에 필요)
+
+HTTP 직접 접속을 유지하면서 `tailscale serve`로 HTTPS를 함께 제공한다. TLS는 Tailscale이 종료하고 Vectio는 TLS를 구현하지 않는다.
+
+```
+vectio serve --bind "$(tailscale ip -4):8080" --bind 127.0.0.1:8080 --ttl 24h --allow-host ubuntu-server --allow-host ubuntu-server.<tailnet>.ts.net
+```
+
+```bash
+sudo tailscale serve --bg 8080
+```
+
+- Tailscale 문서상 프록시 대상은 `http://127.0.0.1`만 지원하므로 루프백 바인딩이 필요하다.
+- 접속 주소는 `https://ubuntu-server.<tailnet>.ts.net`이다. 인증서는 전체 이름에만 유효하므로 짧은 이름으로는 HTTPS에
+  접속할 수 없다. CLI도 `VECTIO_URL`에 이 주소를 쓸 수 있다.
+- `--bg`로 등록하면 재부팅 후에도 유지된다. 해제는 `sudo tailscale serve --https=443 8080 off`로 한다.
+- 사전 조건: Tailscale 관리 콘솔 DNS 페이지에서 MagicDNS와 HTTPS Certificates를 켠다.
+- **HTTPS 인증서를 발급하면 서버 이름과 tailnet DNS 이름이 공개 Certificate Transparency 로그에 남는다.**
+  되돌릴 수 없으므로 기기 이름에 민감한 정보가 있으면 먼저 이름을 바꾼다.
+- HTTPS는 선택 기능이다. 설정하지 않아도 HTTP로 이미지 복사를 제외한 모든 기능이 동작해야 한다.
+- 구현 시 프록시를 거친 `Host`·`Origin` 값, SSE 즉시 전달, 수 GB 업로드를 실제 환경에서 확인한다.
+
+### CLI
+
+서버 주소는 환경변수 `VECTIO_URL`로 지정한다. IP보다 **MagicDNS 이름**(예: `http://ubuntu-server:8080`)을 기본으로 안내한다.
+IP가 바뀌어도 유효하고 입력하기 쉽다. 호스트명은 환경마다 다르므로 바이너리에 하드코딩하지 않는다.
+
+| 명령 | 동작 |
+|---|---|
+| `cat error.log \| vectio push` | `stdin`을 텍스트 항목으로 전송 |
+| `vectio push "문자열"` | 인자를 텍스트 항목으로 전송 |
+| `vectio push ./build.tar.gz` | 파일을 멀티파트 스트리밍으로 업로드 |
+| `cat shot.png \| vectio push` | `stdin`의 이미지를 이미지 항목으로 전송 |
+| `vectio push --clipboard` | OS 클립보드의 텍스트 또는 이미지를 전송 |
+| `vectio pull --clipboard` | 가장 최근 텍스트 또는 이미지 항목을 OS 클립보드에 넣기 |
+| `vectio pull` | **가장 최근 텍스트** 항목을 `stdout`으로 출력 |
+| `vectio list` | 항목 목록 출력 |
+| `vectio pull --file build.tar.gz` | 이름으로 파일을 내려받기 |
+
+- **`stdin` 자동 감지**: `std::io::IsTerminal`로 판별한다. 우선순위는 ① `--clipboard` ② 위치 인자 ③ `stdin` 순이다.
+  인자가 없고 `stdin`이 터미널이 아니면 읽어서 전송하고, 터미널이면 기다리지 않고 사용법 오류로 끝낸다.
+  cron·systemd·ssh에서는 `stdin`이 터미널이 아닐 수 있으므로, 인자가 있으면 `stdin`을 읽지 않는다.
+- `stdin` 내용은 앞부분 시그니처로 이미지(PNG/JPEG/GIF/WebP) 여부를 판별하고, 아니면 UTF-8 텍스트로 취급한다.
+  둘 다 아니면 오류로 알린다. 빈 입력은 전송하지 않는다.
+- `push` 인자는 **존재하는 파일이면 파일, 아니면 텍스트**로 처리한다. 경로 오타가 텍스트로 전송될 수 있으므로
+  무엇으로 보냈는지 `stderr`에 표시한다.
+- `pull`은 파이프(`vectio pull | pbcopy`)로 쓰이므로 `stdout`에는 내용만 원본 그대로 출력한다.
+  줄바꿈을 덧붙이지 않고, 안내와 오류는 `stderr`로 보낸다.
+- 같은 이름의 파일이 여럿이면 가장 최근 항목을 받는다.
+- 실패하면 0이 아닌 종료 코드를 반환한다. `VECTIO_URL`이 없을 때는 설정 방법을 안내한다.
+
+### 웹 UI
+
+- 텍스트·이미지·파일을 **하나의 타임라인**에 표시한다(이미지는 미리보기 포함). CLI로 올린 항목도 SSE로 즉시 나타난다.
+- 텍스트: 입력창에 붙여넣어 전송하고, 항목마다 원클릭 복사 버튼을 둔다.
+- 이미지: 캡처 이미지를 페이지에 붙여넣으면 업로드된다. 복사는 HTTPS 접속에서 원클릭으로 제공하고, HTTP에서는 다운로드나
+  브라우저의 "이미지 복사" 메뉴를 쓴다.
+- 파일: 화면 어디에나 드래그 앤 드롭하면 즉시 업로드한다. 모바일에서는 파일 선택 버튼으로 올리고
+  터치 한 번으로 내려받는다.
+
+## 아키텍처
+
+```
+[브라우저] ──HTTP / SSE──┐
+                         ├── tailnet ──▶ [vectio serve (axum)] ──▶ 로컬 디스크
+[CLI push/pull/list] ────┘                        └─ 만료 정리 태스크(tokio interval)
+```
+
+- **업로드**: `multipart` 필드를 `StreamReader` + `tokio::io::copy`로 임시 파일에 청크 단위로 쓰고, 완료 후 같은 파일시스템 안에서 `rename`한다.
+- **HTTPS(선택)**: 브라우저 → `tailscale serve`(TLS 종료) → `127.0.0.1:8080`.
+- **다운로드**: `tokio::fs::File` → `ReaderStream` → `axum::body::Body::from_stream`.
+- **실시간 알림**: 항목이 추가·삭제되면 SSE로 접속 중인 브라우저에 알린다.
+- **만료 정리**: 백그라운드 태스크가 주기적으로 만료 항목을 삭제한다.
+
+### 예정 디렉터리 구조
+
+```
+Vectio/
+├── Cargo.toml
+├── assets/index.html   # rust-embed로 포함되는 웹 UI
+├── deploy/             # systemd 유닛, 실행 스크립트, vectio.env.example
+├── docs/               # 설계 문서
+├── src/
+│   ├── main.rs         # clap 진입점, 서브커맨드 분기
+│   ├── cli/            # push / pull / list, OS 클립보드
+│   └── server/         # 라우터, 핸들러, SSE, 저장소, 만료 정리
+└── tests/              # 통합 테스트
+```
+
+## 구현 규칙
+
+### 스트리밍
+
+- **파일 전체를 메모리에 올리지 않는다.** 서버·CLI 모두 파일 전송 경로에서 `Vec<u8>`로 통째로 읽는
+  `tokio::fs::read`, `Field::bytes()`, `Response::bytes()`를 쓰지 않는다.
+- **서버 수신**: `Multipart`의 `Field`는 `AsyncRead`가 아니라 `Stream`이다. `map_err(io::Error::other)` 후
+  `tokio_util::io::StreamReader`로 감싸야 `tokio::io::copy`로 디스크에 바로 쓸 수 있다.
+  `copy`에 넘기기 전에 `take(최대 크기 + 1)`을 적용하고, 최대 크기를 넘으면 임시 파일을 지우고 거부한다.
+- **CLI 송신**: `tokio::fs::File` → `ReaderStream` → `reqwest::Body::wrap_stream`.
+- **CLI 수신**: `Response::bytes_stream()`(또는 `chunk()`)으로 받아 임시 파일에 쓰고 완료 후 `rename`한다.
+- axum의 기본 요청 바디 제한은 **2MB**다. 업로드 라우트에는 `DefaultBodyLimit`를 명시적으로 조정하고,
+  대신 애플리케이션 차원의 최대 크기를 위 방식으로 강제한다.
+- 업로드가 중단되거나 실패하면 임시 파일을 지운다. 비정상 종료로 남은 임시 파일은 기동 시 정리한다.
+- CLI 파일 업로드는 `reqwest::multipart::Part::stream_with_length`로 길이를 함께 보낸다.
+  `stdin` 파이프는 길이를 알 수 없으므로 길이 없는 스트림으로 보낸다.
+
+### SSE
+
+- 이벤트에는 목록 갱신에 필요한 메타데이터만 담는다. 파일 본문은 싣지 않는다.
+- 연결이 끊기거나 수신이 밀려 이벤트를 놓칠 수 있다. 클라이언트는 재연결 시 목록을 다시 조회한다.
+- `KeepAlive`를 켜서 유휴 연결이 끊기지 않게 한다.
+
+### 웹 UI
+
+- **`navigator.clipboard`는 보안 컨텍스트(HTTPS 또는 `localhost`)에서만 동작한다.** HTTP 접속 주소인
+  `http://ubuntu-server:8080`이나 `http://100.x.y.z:8080`에서는 쓸 수 없다.
+  텍스트 원클릭 복사는 `navigator.clipboard`가 있으면 사용하고, 없으면 클릭 핸들러 안에서
+  임시 `textarea` 선택 + `document.execCommand('copy')`로 처리한다. 둘 다 실패하면 텍스트를 선택 상태로 만들어
+  수동 복사를 안내한다. 실제 HTTP 주소와 모바일 브라우저에서 반드시 확인한다.
+- 텍스트·이미지 붙여넣기는 `paste` 이벤트의 `clipboardData`로 처리한다. 이 방식은 HTTP에서도 동작한다.
+- 이미지 복사는 `navigator.clipboard.write` + `ClipboardItem`이 필요해 HTTP에서는 불가능하다.
+  HTTPS 접속에서는 복사 버튼을, 사용할 수 없으면 복사 버튼 대신 다운로드를 제공한다. `ClipboardItem`에는 PNG로 변환해 넣는다.
+- `rust-embed`는 디버그 빌드에서 기본적으로 디스크의 파일을 읽는다. 단일 바이너리 동작은 릴리스 빌드로 확인한다.
+
+### OS 클립보드 (CLI)
+
+- OS 클립보드 이미지는 `arboard`의 RGBA 데이터를 `image`로 PNG로 변환해 전송한다. 파이프·웹으로 올린 JPEG/GIF/WebP는
+  변환하지 않고 원본 그대로 저장한다.
+- 이름이 없는 이미지(클립보드·`stdin`·붙여넣기)에는 서버가 파일명을 부여해 `list`에 표시하고 `pull --file`로 받을 수 있게 한다.
+- PNG 디코딩에는 크기·메모리 제한(`image::Limits`)을 건다(압축 폭탄 방지).
+- PNG가 아닌 이미지 항목은 `pull --clipboard`에서 지원하지 않는다고 알리고 `pull --file`을 안내한다.
+- `arboard`는 동기 API이므로 `spawn_blocking`에서 호출한다.
+- **우분투 서버에는 보통 디스플레이 세션(X11/Wayland)이 없어 OS 클립보드가 없다.** `--clipboard`는 명확한 오류로 끝내고
+  파이프·파일 방식을 안내한다. 나머지 명령은 클립보드 초기화 없이 동작해야 한다.
+- Linux 데스크톱에서는 프로세스가 끝나면 클립보드 내용이 사라질 수 있으므로 `SetExtLinux::wait()`로 내용을 유지한다.
+
+### 크로스 플랫폼
+
+- 내려받을 때 파일명을 현재 OS에 맞게 정리한다. Windows는 금지 문자(`<>:"/\|?*`)와 제어 문자,
+  예약 이름(`CON`, `NUL`, `COM1` 등), 끝의 점·공백을 처리한다.
+- 파일명은 업로드 시 **NFC로 정규화**해 저장하고, `pull --file` 검색어도 NFC로 정규화해 비교한다.
+- Windows는 다른 프로세스가 열고 있는 파일을 덮어쓰거나 이동하지 못할 수 있다. 자체 핸들은 먼저 닫고 실패를 오류로 알린다.
+- Windows PowerShell 5.1의 파이프는 바이너리를 보존하지 않고 한글도 깨질 수 있다. Windows 안내는
+  `--clipboard`와 파일 인자를 우선한다. PowerShell 7.4 이상은 네이티브 명령 간 파이프의 바이트를 보존한다.
+- 텍스트의 줄바꿈(CRLF/LF)은 변환하지 않는다.
+- 경로는 문자열 결합 대신 `Path`/`PathBuf`로 다루고, OS별 코드는 `#[cfg]`로 모듈 하나에 모은다.
+
+### 서버 상주 (systemd)
+
+- 유닛과 실행 스크립트, 환경 파일은 `deploy/`에 둔다. 환경 파일은 `vectio.env`(gitignore)와 `vectio.env.example`로 관리하고
+  `/etc/` 아래에 설정 파일을 만들지 않는다.
+- `sudo systemctl enable --now <저장소 절대 경로>/Vectio/deploy/vectio.service`로 등록한다.
+  `/etc/systemd/system`에는 systemd가 만드는 심볼릭 링크만 생긴다.
+- `tailscale serve` 설정은 `tailscaled`가 보관하므로 유닛에 넣지 않고 설치 절차에서 한 번 실행한다.
+- `ExecStart`는 셸 치환(`$(...)`)을 하지 않으므로 `deploy/serve.sh`에서 Tailscale IP를 구해 실행한다.
+  `tailscale ip -4`가 실패하면 스크립트도 실패해야 한다.
+- `After=network-online.target tailscaled.service`와 `Wants=network-online.target tailscaled.service`를 지정한다.
+  부팅 직후에는 Tailscale IP가 아직 없을 수 있으므로 `Restart=on-failure`, `RestartSec=5`로 재시도한다.
+- root가 아닌 전용 또는 일반 사용자로 실행한다. `serve`는 `SIGTERM`에 정상 종료하고 로그는 표준 출력으로 남긴다(journald 수집).
+
+### Rust 코드 스타일
+
+- `rustfmt` 기본 설정과 `clippy` 경고 0건을 유지한다. `#[allow(...)]`는 이유를 주석으로 남길 때만 쓴다.
+- 런타임 경로에서 `unwrap()`/`expect()`/`panic!`을 쓰지 않고 `Result`로 전파한다(테스트는 예외).
+- 비동기 태스크 안에서 블로킹 I/O(`std::fs` 등)를 호출하지 않는다.
+- 핸들러는 얇게 두고 저장·만료 로직은 별도 모듈로 분리해 HTTP 없이 테스트할 수 있게 한다.
+- 주석은 한국어로 쓴다.
+
+## 보안 규칙
+
+Tailscale이 네트워크 경계와 전송 암호화를 담당하지만, 그것만으로 입력을 신뢰하지는 않는다.
+
+- **`0.0.0.0`/`::`에 바인딩하지 않는다.** `--bind`로 받은 Tailscale 인터페이스 주소에만 연다
+  (`tailscale serve` 프록시와 개발·테스트용 `127.0.0.1`은 허용).
+- `Origin`은 스킴까지 비교한다. 허용된 호스트의 HTTP 주소와 HTTPS(`tailscale serve`) 주소만 허용한다.
+- **프록시가 붙이는 헤더(`Tailscale-User-*`, `X-Forwarded-*`)를 인증에 쓰지 않는다.** HTTP 직접 접속이나 서버의 로컬 프로세스가
+  같은 헤더를 위조할 수 있다.
+- **Tailscale Funnel로 공개하지 않는다.** tailnet 밖으로 노출하는 구성은 이 프로젝트 범위 밖이다.
+- **클라이언트가 보낸 파일명을 저장 경로로 쓰지 않는다.** 서버가 만든 ID로 저장하고 원래 이름은 메타데이터로만 보관한다
+  (경로 탈출 방지). CLI `pull`도 서버가 준 이름에서 디렉터리 성분을 제거하고, 기존 파일을 말없이 덮어쓰지 않는다.
+- **업로드 파일을 UI와 같은 출처에서 렌더링하지 않는다.** `Content-Disposition: attachment`와
+  `X-Content-Type-Options: nosniff`로 내려준다(업로드된 HTML/SVG를 통한 XSS 방지).
+  예외로 시그니처를 확인한 PNG/JPEG/GIF/WebP만 서버가 정한 `Content-Type`으로 인라인 미리보기를 허용한다. SVG는 제외한다.
+- 웹 UI는 파일명·클립보드 텍스트를 `textContent`로 출력한다. `innerHTML`에 넣지 않는다.
+- tailnet 안의 브라우저를 경유하는 공격(CSRF, DNS 리바인딩)에 대비해 `Host`와 상태 변경 요청의 `Origin`을 검증하고,
+  CORS를 전체 허용하지 않는다. `Host`는 바인딩한 주소와 `--allow-host` 목록만 허용한다.
+- 최대 파일 크기와 총 저장 용량 상한을 둔다.
+- **클립보드에는 비밀번호·토큰이 들어올 수 있다.** 클립보드·파일 내용을 로그에 남기지 않는다.
+- 비밀값은 저장소 안의 gitignore된 `.env`로 관리하고 `.env.example`을 함께 둔다.
+
+## 로컬 검증
+
+CI/CD가 없으므로 머지 전 `Vectio/`에서 아래를 모두 통과시킨다(`Cargo.toml` 생성 이후).
+
+```bash
+cargo fmt --check
+```
+
+```bash
+cargo clippy --all-targets -- -D warnings
+```
+
+```bash
+cargo test
+```
+
+```bash
+cargo build --release
+```
+
+- 라우터 테스트는 실제 서버를 띄워(포트 0) `reqwest`로 호출하고, 저장 디렉터리는 테스트마다 임시 디렉터리로 격리한다.
+- 반드시 테스트할 것: 경로 탈출 파일명, 크기 상한 초과, 업로드 중단 시 임시 파일 정리, 만료 삭제, `stdin` 입력,
+  이미지 시그니처 판별, 허용되지 않은 `Host`·`Origin` 거부, NFD 한글 파일명, Windows 예약 파일명,
+  `push` 인자의 파일/텍스트 판별, `pull` 출력의 원본 일치(바이트 단위).
+- 테스트가 Tailscale 설치나 로그인 상태에 의존하지 않게 한다.
+- OS 클립보드는 트레이트로 분리해 디스플레이 없는 환경에서도 테스트가 통과하게 한다.
+- 한 OS에서의 통과로 다른 OS를 검증했다고 보지 않는다. 릴리스 전 macOS, Windows, 우분투에서 각각 네이티브로
+  빌드·테스트하고 `--clipboard`는 macOS와 Windows에서 실제로 확인한다.
+- 런타임 표면(서버·CLI·웹 UI)이 있는 변경은 실제 구동까지 확인한다. 스트리밍 경로를 바꿨다면
+  수 GB 파일을 전송하며 프로세스 메모리가 파일 크기에 비례해 늘지 않는지 확인한다.
+
+## 미결정 사항
+
+구현에 착수할 때 사용자와 확정하고 이 문서와 `README.md`에 반영한다.
+
+- HTTP API 경로와 응답 형식
+- `--bind`·`--ttl`을 생략했을 때의 동작(기본값 적용 또는 오류)
+- 항목 메타데이터 저장 방식(파일 / SQLite / 메모리)과 재시작 시 보존 여부
+- 최대 파일 크기, 최대 텍스트 크기, 총 용량 상한
+- `push`의 텍스트/파일 강제 지정 옵션, 이미지가 아닌 바이너리 `stdin` 지원 여부(현재는 오류)
+- `pull --file`의 저장 위치와 같은 이름의 로컬 파일이 있을 때의 동작
+- tailnet 참여만으로 허용할지, Tailscale 사용자 식별이나 토큰 인증을 더할지
+- systemd 실행 사용자, 데이터 저장 경로, 설치 경로
