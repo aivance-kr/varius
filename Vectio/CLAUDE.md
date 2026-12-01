@@ -49,7 +49,7 @@ tokio-util = { version = "0.7.20", features = ["io"] }
 unicode-normalization = "0.1.26"
 ```
 
-- 패키지·바이너리 이름은 소문자 `vectio`, 에디션은 2024, 최소 Rust 버전은 1.88(위 의존성 조합 기준).
+- 패키지·바이너리 이름은 소문자 `vectio`, 에디션은 2024, 최소 Rust 버전은 1.89(설계 문서 10장의 `uuid`와 표준 라이브러리 `File::try_lock` 기준).
 - 실행 파일이므로 `Cargo.lock`을 커밋하고 `target/`은 gitignore한다.
 - `reqwest` 기본 TLS가 `aws-lc-sys`를 끌어오므로 빌드에 C 컴파일러가 필요하다.
 - 웹 UI는 `assets/index.html` 한 파일(바닐라 HTML/CSS/JS)로 유지한다. 프런트엔드 빌드 도구를 들이지 않고,

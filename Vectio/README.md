@@ -176,7 +176,7 @@ vectio pull --file build.tar.gz
 
 ## 준비물
 
-- Rust 1.88 이상과 Cargo(현재 의존성 조합이 요구하는 최소 버전), C 컴파일러
+- Rust 1.89 이상과 Cargo(설계된 의존성 조합이 요구하는 최소 버전), C 컴파일러
 - 서버와 각 PC에 Tailscale 설치 및 같은 tailnet 로그인, MagicDNS 활성화
 
 ## 보안
