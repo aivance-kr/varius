@@ -2,6 +2,7 @@
 
 pub mod addr;
 pub mod error;
+mod guard;
 mod receive;
 mod routes;
 pub mod store;
@@ -228,6 +229,7 @@ pub fn router(state: AppState, limits: Limits) -> Router {
         .fallback(async || ApiError::not_found("경로가 없습니다"))
         .method_not_allowed_fallback(async || ApiError::method_not_allowed())
         .layer(middleware::from_fn(log_request))
+        .layer(middleware::from_fn_with_state(state.clone(), guard::guard))
         .with_state(state)
 }
 
@@ -296,9 +298,12 @@ mod tests {
     async fn 끝나지_않는_요청은_제한_시간까지만_기다린다() {
         let dir = tempfile::tempdir().unwrap();
         let server = Server::bind(config(&dir)).await.unwrap();
-        let mut stuck = TcpStream::connect(server.addrs()[0]).await.unwrap();
-        let head = "POST /api/v1/items HTTP/1.1\r\nHost: a\r\nContent-Length: 9\r\n\
-                    Content-Type: multipart/form-data; boundary=b\r\n\r\n";
+        let addr = server.addrs()[0];
+        let mut stuck = TcpStream::connect(addr).await.unwrap();
+        let head = format!(
+            "POST /api/v1/items HTTP/1.1\r\nHost: {addr}\r\nContent-Length: 9\r\n\
+             Content-Type: multipart/form-data; boundary=b\r\n\r\n"
+        );
         stuck.write_all(head.as_bytes()).await.unwrap();
 
         let shutdown = sleep(Duration::from_millis(100));

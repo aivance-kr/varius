@@ -177,7 +177,7 @@ async fn 원본() {
         ("content-length", "1000000"),
         ("content-type", "application/octet-stream"),
         ("x-content-type-options", "nosniff"),
-        ("content-security-policy", "sandbox"),
+        ("content-security-policy", "sandbox; frame-ancestors 'none'"),
         ("cache-control", "private, no-store"),
         ("cross-origin-resource-policy", "same-origin"),
     ] {
@@ -213,7 +213,10 @@ async fn 인라인() {
     let r = inline(&image.id, "1").await;
     assert_eq!(r.status(), 200);
     assert_eq!(header(r.headers(), "content-type"), "image/png");
-    assert_eq!(header(r.headers(), "content-security-policy"), "sandbox");
+    assert_eq!(
+        header(r.headers(), "content-security-policy"),
+        "sandbox; frame-ancestors 'none'"
+    );
     let disposition = header(r.headers(), "content-disposition");
     assert!(disposition.starts_with("inline; "), "{disposition}");
     assert_eq!(extended_name(disposition), "a.png");
