@@ -185,7 +185,7 @@ fn invalid_url() -> CliError {
 }
 
 /// 가장 안쪽 원인. 바깥쪽 메시지에는 주소만 있고 이유가 없다.
-fn cause(e: &reqwest::Error) -> String {
+pub(super) fn cause(e: &reqwest::Error) -> String {
     let mut inner: &dyn Error = e;
     while let Some(source) = inner.source() {
         inner = source;

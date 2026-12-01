@@ -1,7 +1,9 @@
 //! 명령행 인자와 명령 분기.
 
 pub mod client;
+pub mod download;
 mod list;
+mod pull;
 mod push;
 
 use std::{
@@ -80,6 +82,8 @@ enum Command {
     Serve(ServeArgs),
     /// 텍스트나 파일을 허브에 올린다
     Push(push::PushArgs),
+    /// 최신 텍스트를 출력하거나 파일을 내려받는다
+    Pull(pull::PullArgs),
     /// 항목 목록을 최신순으로 출력한다
     List(list::ListArgs),
 }
@@ -144,6 +148,10 @@ pub async fn run() -> ExitCode {
         Command::Serve(args) => serve(args).await,
         Command::Push(args) => match Client::from_env() {
             Ok(client) => push::run(args, &client).await,
+            Err(e) => Err(e),
+        },
+        Command::Pull(args) => match Client::from_env() {
+            Ok(client) => pull::run(args, &client).await,
             Err(e) => Err(e),
         },
         Command::List(args) => match Client::from_env() {
