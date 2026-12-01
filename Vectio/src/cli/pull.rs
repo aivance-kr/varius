@@ -68,7 +68,11 @@ async fn pull_file(
         .ok_or_else(|| {
             CliError::Runtime(format!("허브에 파일이 없습니다: {}", display_safe(&name)))
         })?;
-    let local = local_name(item.name.as_deref().unwrap_or(&name), cfg!(windows));
+    // 허브가 고른 이름으로 작업 디렉터리의 다른 파일을 만들거나 덮어쓰지 않게 한다
+    if item.name.as_deref() != Some(name.as_str()) {
+        return Err(runtime("허브가 요청하지 않은 파일을 보냈습니다"));
+    }
+    let local = local_name(&name, cfg!(windows));
     let dest = destination(output, &local).await?;
     save(client.content(&item.id).await?, &dest, force).await?;
     // 이미 저장했으므로 알리지 못해도 성공이다

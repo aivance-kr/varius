@@ -397,10 +397,24 @@ async fn 서버가_준_경로를_쓰지_않는다() {
     let root = tempfile::tempdir().unwrap();
     let dir = root.path().join("a/b");
     std::fs::create_dir_all(&dir).unwrap();
-    let stderr = saved(output_of(command(&url, &dir, &["--file", "x"])).await);
+    let args = ["--file", "../../evil\u{1b}.txt"];
+    let stderr = saved(output_of(command(&url, &dir, &args)).await);
     assert!(!stderr.contains('\u{1b}'), "{stderr:?}");
     assert_eq!(names(&dir), ["evil.txt"]);
     assert_eq!(names(root.path()), ["a"]);
+}
+
+#[tokio::test]
+async fn 요청하지_않은_이름으로_저장하지_않는다() {
+    const BODY: &str = "HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nbody";
+    let url = fake(".envrc", BODY, false).await;
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join(".envrc"), b"old").unwrap();
+    let args = ["--file", "a.txt", "--force"];
+    failure(output_of(command(&url, dir.path(), &args)).await, 1);
+    assert_eq!(names(dir.path()), [".envrc"]);
+    let body = std::fs::read(dir.path().join(".envrc")).unwrap();
+    assert_eq!(body, b"old");
 }
 
 #[tokio::test]
