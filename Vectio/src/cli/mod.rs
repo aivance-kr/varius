@@ -2,6 +2,7 @@
 
 pub mod client;
 mod list;
+mod push;
 
 use std::{
     fmt,
@@ -77,6 +78,8 @@ struct Cli {
 enum Command {
     /// 허브 서버를 실행한다
     Serve(ServeArgs),
+    /// 텍스트나 파일을 허브에 올린다
+    Push(push::PushArgs),
     /// 항목 목록을 최신순으로 출력한다
     List(list::ListArgs),
 }
@@ -139,6 +142,10 @@ pub async fn run() -> ExitCode {
     };
     let result = match cli.command {
         Command::Serve(args) => serve(args).await,
+        Command::Push(args) => match Client::from_env() {
+            Ok(client) => push::run(args, &client).await,
+            Err(e) => Err(e),
+        },
         Command::List(args) => match Client::from_env() {
             Ok(client) => list::run(args, &client).await,
             Err(e) => Err(e),
