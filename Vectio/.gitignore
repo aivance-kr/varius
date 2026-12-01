@@ -1,0 +1,4 @@
+/target/
+/data/
+/deploy/vectio.env
+/deploy/vectio.service
