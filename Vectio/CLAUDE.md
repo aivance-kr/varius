@@ -69,11 +69,11 @@ uuid = { version = "1.29.3", features = ["v4", "v7"] }
 ### 서버
 
 ```bash
-vectio serve --bind "$(tailscale ip -4):8080" --ttl 24h --allow-host ubuntu-server
+vectio serve --bind "$(tailscale ip -4):18080" --ttl 24h --allow-host ubuntu-server
 ```
 
 - `--bind`는 여러 번 지정할 수 있다. 기본 구성은 Tailscale IPv4 주소 하나이며, HTTPS 구성에서는 루프백을 추가한다.
-- `--bind`는 Tailscale IPv4 주소와 포트, `--ttl`은 항목 만료 시간이다. 포트 8080, 만료 24시간을 기준 구성으로 한다.
+- `--bind`는 Tailscale IPv4 주소와 포트, `--ttl`은 항목 만료 시간이다. 포트 18080, 만료 24시간을 기준 구성으로 한다.
 - `--allow-host`는 `Host` 헤더로 허용할 MagicDNS 이름이다. 여러 번 지정할 수 있고, 바인딩한 주소는 항상 허용한다.
   짧은 이름과 전체 이름(`ubuntu-server.<tailnet>.ts.net`)은 서로 다른 값이므로 쓰는 이름을 모두 등록한다.
 - 바인딩은 IP로, 접속은 MagicDNS 이름으로 한다.
@@ -86,17 +86,17 @@ vectio serve --bind "$(tailscale ip -4):8080" --ttl 24h --allow-host ubuntu-serv
 HTTP 직접 접속을 유지하면서 `tailscale serve`로 HTTPS를 함께 제공한다. TLS는 Tailscale이 종료하고 Vectio는 TLS를 구현하지 않는다.
 
 ```
-vectio serve --bind "$(tailscale ip -4):8080" --bind 127.0.0.1:8080 --ttl 24h --allow-host ubuntu-server --allow-host ubuntu-server.<tailnet>.ts.net
+vectio serve --bind "$(tailscale ip -4):18080" --bind 127.0.0.1:18080 --ttl 24h --allow-host ubuntu-server --allow-host ubuntu-server.<tailnet>.ts.net
 ```
 
 ```bash
-sudo tailscale serve --bg 8080
+sudo tailscale serve --bg 18080
 ```
 
 - Tailscale 문서상 프록시 대상은 `http://127.0.0.1`만 지원하므로 루프백 바인딩이 필요하다.
 - 접속 주소는 `https://ubuntu-server.<tailnet>.ts.net`이다. 인증서는 전체 이름에만 유효하므로 짧은 이름으로는 HTTPS에
   접속할 수 없다. CLI도 `VECTIO_URL`에 이 주소를 쓸 수 있다.
-- `--bg`로 등록하면 재부팅 후에도 유지된다. 해제는 `sudo tailscale serve --https=443 8080 off`로 한다.
+- `--bg`로 등록하면 재부팅 후에도 유지된다. 해제는 `sudo tailscale serve --https=443 18080 off`로 한다.
 - 사전 조건: Tailscale 관리 콘솔 DNS 페이지에서 MagicDNS와 HTTPS Certificates를 켠다.
 - **HTTPS 인증서를 발급하면 서버 이름과 tailnet DNS 이름이 공개 Certificate Transparency 로그에 남는다.**
   되돌릴 수 없으므로 기기 이름에 민감한 정보가 있으면 먼저 이름을 바꾼다.
@@ -105,7 +105,7 @@ sudo tailscale serve --bg 8080
 
 ### CLI
 
-서버 주소는 환경변수 `VECTIO_URL`로 지정한다. IP보다 **MagicDNS 이름**(예: `http://ubuntu-server:8080`)을 기본으로 안내한다.
+서버 주소는 환경변수 `VECTIO_URL`로 지정한다. IP보다 **MagicDNS 이름**(예: `http://ubuntu-server:18080`)을 기본으로 안내한다.
 IP가 바뀌어도 유효하고 입력하기 쉽다. 호스트명은 환경마다 다르므로 바이너리에 하드코딩하지 않는다.
 
 | 명령 | 동작 |
@@ -150,7 +150,7 @@ IP가 바뀌어도 유효하고 입력하기 쉽다. 호스트명은 환경마�
 ```
 
 - **업로드**: `multipart` 필드를 `StreamReader` + `tokio::io::copy`로 임시 파일에 청크 단위로 쓰고, 완료 후 같은 파일시스템 안에서 `rename`한다.
-- **HTTPS(선택)**: 브라우저 → `tailscale serve`(TLS 종료) → `127.0.0.1:8080`.
+- **HTTPS(선택)**: 브라우저 → `tailscale serve`(TLS 종료) → `127.0.0.1:18080`.
 - **다운로드**: `tokio::fs::File` → `ReaderStream` → `axum::body::Body::from_stream`.
 - **실시간 알림**: 항목이 추가·삭제되면 SSE로 접속 중인 브라우저에 알린다.
 - **만료 정리**: 백그라운드 태스크가 주기적으로 만료 항목을 삭제한다.
@@ -196,7 +196,7 @@ Vectio/
 ### 웹 UI
 
 - **`navigator.clipboard`는 보안 컨텍스트(HTTPS 또는 `localhost`)에서만 동작한다.** HTTP 접속 주소인
-  `http://ubuntu-server:8080`이나 `http://100.x.y.z:8080`에서는 쓸 수 없다.
+  `http://ubuntu-server:18080`이나 `http://100.x.y.z:18080`에서는 쓸 수 없다.
   텍스트 원클릭 복사는 `navigator.clipboard`가 있으면 사용하고, 없으면 클릭 핸들러 안에서
   임시 `textarea` 선택 + `document.execCommand('copy')`로 처리한다. 둘 다 실패하면 텍스트를 선택 상태로 만들어
   수동 복사를 안내한다. 실제 HTTP 주소와 모바일 브라우저에서 반드시 확인한다.

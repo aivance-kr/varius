@@ -14,7 +14,7 @@ if [ -f "$here/vectio.env" ]; then
     set +a
 fi
 
-port=${VECTIO_PORT:-8080}
+port=${VECTIO_PORT:-18080}
 ttl=${VECTIO_TTL:-24h}
 loopback=${VECTIO_LOOPBACK:-0}
 data_dir=${VECTIO_DATA_DIR:-$root/data}
