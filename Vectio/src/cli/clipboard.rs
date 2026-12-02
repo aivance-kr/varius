@@ -49,8 +49,7 @@ pub type OpenClipboard = Box<dyn FnOnce() -> Result<Box<dyn Clipboard>, CliError
 /// `arboard`로 OS 클립보드를 여는 함수.
 pub fn system() -> OpenClipboard {
     Box::new(|| {
-        let clipboard = arboard::Clipboard::new()
-            .map_err(|e| CliError::Runtime(format!("OS 클립보드를 열 수 없습니다: {e}")))?;
+        let clipboard = arboard::Clipboard::new().map_err(|e| unavailable(&e))?;
         Ok(Box::new(System(clipboard)) as Box<dyn Clipboard>)
     })
 }
@@ -103,6 +102,14 @@ impl Clipboard for System {
     }
 }
 
+/// 클립보드를 열지 못했을 때의 오류. 디스플레이 없는 서버·ssh 세션이 흔한 원인이라 그 사실을 먼저 알린다.
+fn unavailable(e: &arboard::Error) -> CliError {
+    CliError::Runtime(format!(
+        "이 기기에서는 OS 클립보드를 쓸 수 없습니다(디스플레이 없는 서버나 ssh 세션). \
+         `--clipboard`는 Mac·Windows처럼 화면이 있는 기기에서 씁니다 (원인: {e})"
+    ))
+}
+
 fn failed(e: &arboard::Error) -> CliError {
     CliError::Runtime(format!("OS 클립보드를 사용하지 못했습니다: {e}"))
 }
@@ -111,7 +118,12 @@ fn failed(e: &arboard::Error) -> CliError {
 pub async fn push_clipboard(client: &Client, open: OpenClipboard) -> Result<(), CliError> {
     let clip = blocking(move || {
         open()
-            .map_err(|e| hint(e, "파이프(`명령 | vectio push`)나 `--file`로 보내세요"))?
+            .map_err(|e| {
+                hint(
+                    e,
+                    "여기서는 `명령 | vectio push`나 `vectio push <파일>`로 보내세요",
+                )
+            })?
             .read()
     })
     .await?;
@@ -153,7 +165,7 @@ pub async fn pull_clipboard(client: &Client, open: OpenClipboard) -> Result<(), 
     };
     blocking(move || {
         open()
-            .map_err(|e| hint(e, "파이프(`vectio pull > 파일`)나 `--file`로 받으세요"))?
+            .map_err(|e| hint(e, "여기서는 `vectio pull`(텍스트 출력)이나 `vectio pull --file <이름>`으로 받으세요"))?
             .write(clip)
     })
     .await?;
@@ -237,4 +249,21 @@ pub fn png_to_rgba(png: &[u8]) -> Result<(usize, usize, Vec<u8>), CliError> {
     let width = usize::try_from(image.width()).unwrap_or(usize::MAX);
     let height = usize::try_from(image.height()).unwrap_or(usize::MAX);
     Ok((width, height, image.into_raw()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn 클립보드가_없으면_화면_있는_기기를_안내() {
+        let CliError::Runtime(m) = unavailable(&arboard::Error::ClipboardNotSupported) else {
+            panic!("실행 오류여야 한다");
+        };
+        assert!(
+            m.starts_with("이 기기에서는 OS 클립보드를 쓸 수 없습니다"),
+            "{m}"
+        );
+        assert!(m.contains("Mac·Windows"), "{m}");
+    }
 }
