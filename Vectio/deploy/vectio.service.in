@@ -14,6 +14,22 @@ RestartSec=5
 # 저장 파일은 소유자만 읽고 쓴다.
 UMask=0077
 NoNewPrivileges=true
+# 격리: 데이터 디렉터리 밖의 파일시스템은 읽기 전용으로 둔다.
+# 데이터 디렉터리(VECTIO_DATA_DIR)를 바꾸면 install.sh를 다시 실행해 ReadWritePaths를 갱신한다.
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=@DATA_DIR@
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+# serve.sh의 `tailscale ip -4`가 tailscaled 유닉스 소켓을 쓰므로 AF_UNIX를 남긴다.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+LockPersonality=true
 
 [Install]
 WantedBy=multi-user.target

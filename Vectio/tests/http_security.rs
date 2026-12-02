@@ -10,7 +10,7 @@ use reqwest::{Method, RequestBuilder, Response, header::HeaderMap};
 use tokio::{
     io::AsyncWriteExt,
     net::{TcpListener, TcpStream},
-    sync::watch,
+    sync::{Semaphore, watch},
 };
 use vectio::{
     model::ItemList,
@@ -64,12 +64,19 @@ async fn send(method: Method, url: String, origin: &str) -> Response {
 }
 
 async fn upload_from(s: &TestServer, origin: &str) -> Response {
+    upload_with(s, "origin", origin).await
+}
+
+/// 헤더 하나를 붙인 multipart 업로드.
+async fn upload_with(s: &TestServer, name: &str, value: &str) -> Response {
     let body = format!(
         "{}\r\n{}\r\n--{BOUNDARY}--\r\n",
         field("kind", "text"),
         field("content", "a")
     );
-    request(Method::POST, s.items_url(), origin)
+    client()
+        .post(s.items_url())
+        .header(name, value)
         .header(
             "content-type",
             format!("multipart/form-data; boundary={BOUNDARY}"),
@@ -121,6 +128,7 @@ async fn get_as(peer: [u8; 4], host: Option<&str>) -> Response {
         hosts: HostPolicy::new(vec![addr], Vec::new()),
         idle: Duration::from_secs(1),
         closing,
+        subscribers: Arc::new(Semaphore::new(1)),
     };
     let app = router(state, cfg.limits).layer(MockConnectInfo(SocketAddr::from((peer, 1))));
     let server = tokio::spawn(async move { axum::serve(listener, app).await });
@@ -162,6 +170,70 @@ async fn 호스트() {
     for host in [good.as_str(), "ubuntu-server", "Ubuntu-Server."] {
         assert_eq!(status(&raw_get(&s, &[host]).await), "200", "{host}");
     }
+}
+
+#[tokio::test]
+async fn 사이트_출처() {
+    let s = TestServer::start().await;
+    let kept = item(s.upload("text", None, b"a".to_vec()).await).await;
+    let url = format!("{}/{}", s.items_url(), kept.id);
+    let site = |method, value| {
+        client()
+            .request(method, url.clone())
+            .header("sec-fetch-site", value)
+    };
+
+    // Origin이 없어도 브라우저가 다른 사이트에서 보낸 요청이면 거부한다
+    for value in ["cross-site", "same-site", "unknown"] {
+        let r = upload_with(&s, "sec-fetch-site", value).await;
+        assert_denied(r, "ORIGIN_NOT_ALLOWED").await;
+        let r = site(Method::DELETE, value).send().await.unwrap();
+        assert_denied(r, "ORIGIN_NOT_ALLOWED").await;
+    }
+    // 값이 둘 이상이면 거부한다
+    let r = site(Method::DELETE, "same-origin")
+        .header("sec-fetch-site", "same-origin")
+        .send()
+        .await
+        .unwrap();
+    assert_denied(r, "ORIGIN_NOT_ALLOWED").await;
+    assert_eq!(
+        site(Method::GET, "cross-site")
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        200,
+        "GET은 검사하지 않는다"
+    );
+    assert_eq!(
+        list(&s).await.items.len(),
+        1,
+        "거부된 업로드는 저장하지 않는다"
+    );
+
+    // 같은 출처, 사용자가 직접 연 요청(none), 헤더 없는 CLI는 통과한다
+    assert_eq!(
+        upload_with(&s, "sec-fetch-site", "same-origin")
+            .await
+            .status(),
+        201
+    );
+    assert_eq!(
+        upload_with(&s, "sec-fetch-site", "none").await.status(),
+        201
+    );
+    let r = site(Method::DELETE, "same-origin").send().await.unwrap();
+    assert_eq!(r.status(), 204);
+    // 허용된 Origin이 있으면 Origin 검사를 따른다
+    let other = item(s.upload("text", None, b"b".to_vec()).await).await;
+    let url = format!("{}/{}", s.items_url(), other.id);
+    let r = request(Method::DELETE, url, &s.url)
+        .header("sec-fetch-site", "same-origin")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), 204);
 }
 
 #[tokio::test]

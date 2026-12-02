@@ -15,6 +15,9 @@ use axum::{
 use super::{AppState, addr::is_allowed_ip, error::ApiError};
 
 const FRAME_ANCESTORS: &str = "frame-ancestors";
+const SEC_FETCH_SITE: HeaderName = HeaderName::from_static("sec-fetch-site");
+/// 허용하는 `Sec-Fetch-Site` 값. `none`은 사용자가 주소창 등으로 직접 연 요청이다.
+const SAME_SITE: [&str; 2] = ["same-origin", "none"];
 const FRAME_ANCESTORS_NONE: HeaderValue = HeaderValue::from_static("frame-ancestors 'none'");
 
 /// 허용된 요청만 통과시키고 모든 응답에 보안 헤더를 붙인다.
@@ -49,6 +52,15 @@ fn check(state: &AppState, peer: SocketAddr, request: &Request) -> Result<(), Ap
         && !single(headers, &header::ORIGIN).is_some_and(|o| state.hosts.origin_allowed(o))
     {
         return deny("ORIGIN_NOT_ALLOWED", "허용되지 않은 Origin입니다");
+    }
+    // Origin 없는 상태 변경 요청도 브라우저가 다른 사이트에서 보냈다고 밝히면 거부한다.
+    // CLI(reqwest)는 Sec-Fetch-Site를 보내지 않는다
+    if !request.method().is_safe()
+        && !headers.contains_key(header::ORIGIN)
+        && headers.contains_key(SEC_FETCH_SITE)
+        && !single(headers, &SEC_FETCH_SITE).is_some_and(|site| SAME_SITE.contains(&site))
+    {
+        return deny("ORIGIN_NOT_ALLOWED", "다른 사이트에서 보낸 요청입니다");
     }
     Ok(())
 }

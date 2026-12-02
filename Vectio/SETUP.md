@@ -238,8 +238,10 @@ sudo systemctl restart vectio
 |---|---|
 | 상태 | `systemctl status vectio` |
 | 로그 | `journalctl -u vectio -f` |
-| 갱신 | `cd ~/varius && git pull && cd Vectio && cargo build --release && sudo systemctl restart vectio` |
+| 갱신 | `cd ~/varius && git pull && cd Vectio && cargo build --release && deploy/install.sh && sudo systemctl daemon-reload && sudo systemctl restart vectio` |
 | 삭제 | `sudo systemctl disable --now vectio` |
+
+> 갱신 명령의 `deploy/install.sh`는 유닛 파일을 다시 만들어 템플릿·`VECTIO_DATA_DIR` 변경을 반영합니다.
 
 서비스 없이 직접 실행하려면(설정 파일은 동일하게 읽습니다) 다음을 씁니다.
 
