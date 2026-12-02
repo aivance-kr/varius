@@ -237,9 +237,83 @@ fn 렌더링한_유닛에_필요한_항목이_있다() {
         "UMask=0077".to_string(),
         "NoNewPrivileges=true".to_string(),
         "[Install]\nWantedBy=multi-user.target".to_string(),
-    ] {
+        format!("ReadWritePaths={}/data", fx.root().display()),
+    ]
+    .into_iter()
+    .chain(HARDENING.map(String::from))
+    {
         assert!(unit.contains(&want), "누락: {want}\n{unit}");
     }
+}
+
+/// 유닛이 반드시 두는 격리 설정. `tailscale ip -4`가 tailscaled 유닉스 소켓을 써야 하므로
+/// `AF_UNIX`를 막지 않는다.
+const HARDENING: [&str; 12] = [
+    "ProtectSystem=strict",
+    "ProtectHome=read-only",
+    "PrivateTmp=true",
+    "PrivateDevices=true",
+    "ProtectKernelTunables=true",
+    "ProtectKernelModules=true",
+    "ProtectKernelLogs=true",
+    "ProtectControlGroups=true",
+    "RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX",
+    "RestrictNamespaces=true",
+    "RestrictSUIDSGID=true",
+    "LockPersonality=true",
+];
+
+/// 렌더링한 유닛의 `ReadWritePaths=` 값.
+fn read_write_paths(fx: &Fixture) -> String {
+    let unit = fs::read_to_string(fx.deploy().join("vectio.service")).unwrap();
+    let line = unit.lines().find_map(|l| l.strip_prefix("ReadWritePaths="));
+    line.expect("ReadWritePaths 없음").to_string()
+}
+
+#[test]
+fn 데이터_디렉터리를_유닛에_쓰기_경로로_넣는다() {
+    // vectio.env의 상대 경로는 Vectio 디렉터리 기준이다
+    let fx = Fixture::new();
+    fs::write(fx.deploy().join("vectio.env"), "VECTIO_DATA_DIR=store\n").unwrap();
+    let output = fx.command("install.sh").arg("--render").output().unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        read_write_paths(&fx),
+        format!("{}/store", fx.root().display())
+    );
+
+    // 절대 경로는 그대로 쓴다
+    let fx = Fixture::new();
+    let abs = fx.root().join("abs-data");
+    let mut cmd = fx.command("install.sh");
+    cmd.arg("--render").env("VECTIO_DATA_DIR", &abs);
+    assert!(cmd.output().unwrap().status.success());
+    assert_eq!(read_write_paths(&fx), abs.display().to_string());
+}
+
+#[test]
+fn 데이터_디렉터리에_특수문자가_있으면_렌더링이_실패한다() {
+    for value in ["with space", "with%percent", "a|b"] {
+        let fx = Fixture::new();
+        let mut cmd = fx.command("install.sh");
+        cmd.arg("--render").env("VECTIO_DATA_DIR", value);
+        let output = cmd.output().unwrap();
+        assert!(!output.status.success(), "{value}: {output:?}");
+        assert!(!fx.deploy().join("vectio.service").exists(), "{value}");
+    }
+}
+
+#[test]
+fn 설치하면_데이터_디렉터리를_만든다() {
+    // 가짜 sudo로 systemctl 등록을 건너뛴다. ProtectSystem=strict에서는 쓰기 경로가 미리 있어야 한다
+    let fx = Fixture::new();
+    fx.write_exe("fakebin/sudo", "#!/bin/sh\nexit 0\n");
+    let output = fx.command("install.sh").output().unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let data = fx.root().join("data");
+    assert!(data.is_dir());
+    let mode = fs::metadata(&data).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o700);
 }
 
 #[test]

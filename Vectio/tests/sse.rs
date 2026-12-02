@@ -5,9 +5,13 @@ mod common;
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 
 use axum::body::Bytes;
-use common::{TestServer, client, item};
+use common::{TestServer, client, error_code, item};
 use futures_util::stream;
-use tokio::{net::TcpListener, sync::watch, time::timeout};
+use tokio::{
+    net::TcpListener,
+    sync::{Semaphore, watch},
+    time::{sleep, timeout},
+};
 use vectio::{
     model::Item,
     server::{
@@ -83,29 +87,86 @@ async fn 추가와_삭제() {
     }
 }
 
+/// 구독자 상한을 `subscribers`로 둔 서버를 띄운다.
+async fn serve(store: Store, limits: Limits, subscribers: usize) -> SocketAddr {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let (closing_tx, closing) = watch::channel(false);
+    let state = AppState {
+        store,
+        hosts: HostPolicy::new(vec![addr], Vec::new()),
+        idle: WAIT,
+        closing,
+        subscribers: Arc::new(Semaphore::new(subscribers)),
+    };
+    let app = router(state, limits).into_make_service_with_connect_info::<SocketAddr>();
+    tokio::spawn(async move {
+        // 송신 쪽을 잡아 두어 종료 신호가 가지 않게 한다
+        let _closing = closing_tx;
+        axum::serve(listener, app).await
+    });
+    addr
+}
+
+const LIMITS: Limits = Limits {
+    max_file: 100,
+    max_text: 100,
+    max_total: 100,
+};
+
+#[tokio::test]
+async fn 구독자_상한() {
+    let dir = tempfile::tempdir().unwrap();
+    let ttl = Duration::from_secs(60);
+    let store = Store::open(dir.path(), LIMITS, ttl, Arc::new(SystemClock))
+        .await
+        .unwrap();
+    let url = format!("http://{}", serve(store, LIMITS, 2).await);
+    let first = Events::open(&url).await;
+    let _second = Events::open(&url).await;
+
+    let r = client()
+        .get(format!("{url}/api/v1/events"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), 503);
+    assert_eq!(error_code(r).await, "TOO_MANY_SUBSCRIBERS");
+    // 상한은 SSE에만 걸린다
+    let r = client()
+        .get(format!("{url}/api/v1/items"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), 200);
+
+    // 구독을 끊으면 자리가 돌아온다
+    drop(first);
+    let reopened = async {
+        loop {
+            let r = client()
+                .get(format!("{url}/api/v1/events"))
+                .send()
+                .await
+                .unwrap();
+            if r.status() == 200 {
+                break;
+            }
+            sleep(Duration::from_millis(50)).await;
+        }
+    };
+    timeout(WAIT, reopened).await.expect("자리가 돌아오지 않음");
+}
+
 #[tokio::test]
 async fn 만료_알림() {
     let dir = tempfile::tempdir().unwrap();
-    let limits = Limits {
-        max_file: 100,
-        max_text: 100,
-        max_total: 100,
-    };
+    let limits = LIMITS;
     let ttl = Duration::from_secs(1);
     let store = Store::open(dir.path(), limits, ttl, Arc::new(SystemClock))
         .await
         .unwrap();
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    let (_closing, closing) = watch::channel(false);
-    let state = AppState {
-        store: store.clone(),
-        hosts: HostPolicy::new(vec![addr], Vec::new()),
-        idle: WAIT,
-        closing,
-    };
-    let app = router(state, limits).into_make_service_with_connect_info::<SocketAddr>();
-    tokio::spawn(async move { axum::serve(listener, app).await });
+    let addr = serve(store.clone(), limits, 4).await;
 
     let body = stream::iter([Ok(Bytes::from_static(b"a"))]);
     let received = store.receive(UploadKind::Text, None, body, WAIT);

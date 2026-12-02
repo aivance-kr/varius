@@ -107,6 +107,10 @@ CLI는 선택 기능입니다. 설치와 `VECTIO_URL` 등록은 [3. CLI 설치 (
 - 서버는 모든 인터페이스(`0.0.0.0`)가 아니라 Tailscale 주소에만 바인딩합니다.
   HTTPS를 구성할 때만 루프백(`127.0.0.1`)을 추가합니다.
 - 접속한 기기의 주소도 검사해 tailnet과 루프백이 아니면 거부합니다.
+- 브라우저가 다른 사이트에서 보낸 업로드·삭제는 `Origin`·`Sec-Fetch-Site` 헤더로 거부합니다.
+- 실시간 알림(SSE) 동시 연결은 64개까지 받습니다. 넘으면 `TOO_MANY_SUBSCRIBERS`(503)로 거부합니다.
+- systemd 서비스는 데이터 디렉터리 밖의 파일시스템을 읽기 전용으로 두는 등 격리 설정으로 실행합니다(`deploy/vectio.service.in`).
+  `VECTIO_DATA_DIR`를 바꾸면 `deploy/install.sh`를 다시 실행하세요.
 - 앱 자체 인증은 없습니다. 허브에 접속할 수 있는 tailnet 기기와 **허브 서버의 다른 로컬 계정**은 모든 항목을 읽고 지울 수 있습니다.
 - HTTP로 접속하면 브라우저의 Clipboard API를 쓸 수 없어 텍스트를 호환 방식으로 복사합니다.
   브라우저에 따라 수동 복사가 필요할 수 있습니다.
@@ -130,6 +134,8 @@ CLI는 선택 기능입니다. 설치와 `VECTIO_URL` 등록은 [3. CLI 설치 (
 
 - Windows 빌드와 클립보드(`--clipboard`)
 - 우분투 서버 systemd 서비스의 재부팅 후 자동 시작
+- 실서버에서 격리 설정(`ProtectSystem=strict` 등)을 적용한 유닛의 기동. Docker `ubuntu:24.04` + systemd에서 가짜 `tailscale`(유닉스 소켓)과
+  가짜 바이너리로 데이터 디렉터리 쓰기, 홈·`/etc` 읽기 전용, 소켓 접속만 확인했습니다
 - LAN 등 tailnet 밖에서 Tailscale IP로 보낸 패킷의 거부
 - `tailscale serve` 경유 시 `Host`·`Origin` 값, SSE 즉시 전달, 1GB 업로드
 - Safari, Firefox에서의 웹 UI 동작

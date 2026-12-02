@@ -28,7 +28,7 @@ use axum::{
 };
 use tokio::{
     net::TcpListener,
-    sync::watch,
+    sync::{Semaphore, watch},
     task::JoinSet,
     time::{MissedTickBehavior, interval, timeout},
 };
@@ -43,6 +43,8 @@ use crate::model::{Item, Kind};
 /// 요청 본문에서 `content` 외의 부분에 허용하는 크기.
 const BODY_OVERHEAD: u64 = 64 * 1024;
 const SWEEP_INTERVAL: Duration = Duration::from_secs(60);
+/// 동시에 열 수 있는 SSE 구독 수. 넘으면 503으로 거부해 연결이 쌓여 자원이 고갈되지 않게 한다.
+pub const MAX_SUBSCRIBERS: usize = 64;
 /// 종료 신호 뒤 진행 중인 요청을 기다리는 최대 시간.
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(10);
 
@@ -98,6 +100,8 @@ pub struct AppState {
     pub idle: Duration,
     /// 종료가 시작되면 `true`가 된다.
     pub closing: watch::Receiver<bool>,
+    /// 남은 SSE 구독 자리. 구독이 끝나면 돌려받는다.
+    pub subscribers: Arc<Semaphore>,
 }
 
 /// 주소를 열어 둔 서버.
@@ -139,6 +143,7 @@ impl Server {
                 hosts: HostPolicy::new(addrs, cfg.allow_hosts),
                 idle: cfg.idle,
                 closing: receiver,
+                subscribers: Arc::new(Semaphore::new(MAX_SUBSCRIBERS)),
             },
             limits: cfg.limits,
             closing,
