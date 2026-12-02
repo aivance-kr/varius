@@ -13,6 +13,7 @@ use unicode_normalization::UnicodeNormalization;
 use super::{
     CliError,
     client::Client,
+    clipboard,
     download::{destination, save, transfer_failed},
 };
 use crate::{
@@ -40,7 +41,7 @@ pub struct PullArgs {
 /// 최신 항목 하나를 받는다.
 pub async fn run(args: PullArgs, client: &Client) -> Result<(), CliError> {
     if args.clipboard {
-        return Err(runtime("--clipboard는 아직 지원하지 않습니다"));
+        return clipboard::pull_clipboard(client, clipboard::system()).await;
     }
     match args.file {
         Some(name) => pull_file(&name, args.output, args.force, client).await,
@@ -85,7 +86,7 @@ async fn pull_file(
     Ok(())
 }
 
-async fn latest(
+pub(super) async fn latest(
     client: &Client,
     kinds: &[Kind],
     name: Option<&str>,

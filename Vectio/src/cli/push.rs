@@ -13,7 +13,7 @@ use reqwest::Body;
 use tokio::{fs::File, io::AsyncReadExt, sync::mpsc};
 use tokio_util::io::ReaderStream;
 
-use super::{CliError, client::Client};
+use super::{CliError, client::Client, clipboard};
 use crate::{
     model::{Item, Kind},
     names::display_safe,
@@ -51,7 +51,7 @@ pub struct PushArgs {
 /// 항목 하나를 올리고 무엇으로 보냈는지 `stderr`에 알린다.
 pub async fn run(args: PushArgs, client: &Client) -> Result<(), CliError> {
     let item = if args.clipboard {
-        return Err(runtime("--clipboard는 아직 지원하지 않습니다"));
+        return clipboard::push_clipboard(client, clipboard::system()).await;
     } else if let Some(text) = args.text {
         push_text(text, client).await?
     } else if let Some(path) = args.file {
@@ -66,7 +66,7 @@ pub async fn run(args: PushArgs, client: &Client) -> Result<(), CliError> {
     Ok(())
 }
 
-fn report(item: &Item) -> String {
+pub(super) fn report(item: &Item) -> String {
     let kind = match item.kind {
         Kind::Text => "텍스트",
         Kind::Image => "이미지",
@@ -103,7 +103,7 @@ fn is_missing(e: &io::Error) -> bool {
     )
 }
 
-async fn push_text(text: String, client: &Client) -> Result<Item, CliError> {
+pub(super) async fn push_text(text: String, client: &Client) -> Result<Item, CliError> {
     if text.is_empty() {
         return Err(runtime("보낼 텍스트가 비어 있습니다"));
     }

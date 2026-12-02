@@ -1,6 +1,7 @@
 //! 명령행 인자와 명령 분기.
 
 pub mod client;
+pub mod clipboard;
 pub mod download;
 mod list;
 mod pull;
