@@ -17,6 +17,21 @@ Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 �
 - **현재 상태**: 구현 완료. 로컬 검증(macOS, Docker `rust:1.89`)은 통과했고 실제 환경 항목은 README의 "검증 현황"에 미확인으로 기록했다. 세부 설계는
   [설계 문서](docs/superpowers/specs/2026-12-01-vectio-design.md)를 따르고, 거기에 없는 사용자 결정은 확인 후 반영한다.
 
+## 문서 구성
+
+| 문서 | 내용 |
+|---|---|
+| [`README.md`](README.md) | 소개·기능·동작 구조, 설치 가이드 안내, 웹 UI·CLI 사용법, 기술 스택, 보안, 검증 현황 |
+| [`SETUP.md`](SETUP.md) | 설치 가이드: 준비물, 우분투 서버 설치·systemd 등록, 다른 기기 접속, CLI 설치, 서버 설정·갱신, HTTPS, 문제 해결 |
+| `CLAUDE.md` | 이 파일. 스택·아키텍처·구현 규칙·로컬 검증 |
+| [설계 문서](docs/superpowers/specs/2026-12-01-vectio-design.md) | 승인된 세부 설계 |
+
+- 설치·배포 절차(명령, 기본 포트, `deploy/` 스크립트 동작, 문제 해결)가 바뀌면 `SETUP.md`를 고친다.
+  사용법(명령 옵션, 웹 UI 동작)이 바뀌면 `README.md`를 고친다. 두 문서에 같은 내용을 중복해 쓰지 않고 링크로 잇는다.
+- `SETUP.md`의 명령은 그대로 복사해 실행해도 성공해야 한다. 고쳐 써야 하는 자리표시자를 남기지 않고,
+  환경마다 다른 값(호스트 이름, Tailscale IP, 포트)은 명령 안에서 읽어 온다.
+- 검증 현황이 바뀌면 `README.md`의 "검증 현황" 날짜와 항목을 갱신한다.
+
 ## 기술 스택 (확정)
 
 | 크레이트 | features | 용도 |
@@ -160,8 +175,10 @@ IP가 바뀌어도 유효하고 입력하기 쉽다. 호스트명은 환경마�
 ```
 Vectio/
 ├── Cargo.toml
+├── README.md           # 소개·사용법
+├── SETUP.md            # 설치 가이드
 ├── assets/index.html   # rust-embed로 포함되는 웹 UI
-├── deploy/             # systemd 유닛, 실행 스크립트, vectio.env.example
+├── deploy/             # install.sh, serve.sh, vectio.service.in, vectio.env.example
 ├── docs/               # 설계 문서
 ├── src/
 │   ├── main.rs         # clap 진입점, 서브커맨드 분기
@@ -233,8 +250,9 @@ Vectio/
 
 - 유닛과 실행 스크립트, 환경 파일은 `deploy/`에 둔다. 환경 파일은 `vectio.env`(gitignore)와 `vectio.env.example`로 관리하고
   `/etc/` 아래에 설정 파일을 만들지 않는다.
-- `sudo systemctl enable --now <저장소 절대 경로>/Vectio/deploy/vectio.service`로 등록한다.
-  `/etc/systemd/system`에는 systemd가 만드는 심볼릭 링크만 생긴다.
+- 유닛은 템플릿 `deploy/vectio.service.in`에서 `deploy/install.sh`가 사용자·경로를 채워 `deploy/vectio.service`(gitignore)로 만들고
+  `sudo systemctl enable --now <저장소 절대 경로>/Vectio/deploy/vectio.service`로 등록한다(`--render`는 파일만 생성).
+  `/etc/systemd/system`에는 systemd가 만드는 심볼릭 링크만 생긴다. `install.sh`는 root 실행과 공백·특수문자가 든 경로를 거부한다.
 - `tailscale serve` 설정은 `tailscaled`가 보관하므로 유닛에 넣지 않고 설치 절차에서 한 번 실행한다.
 - `ExecStart`는 셸 치환(`$(...)`)을 하지 않으므로 `deploy/serve.sh`에서 Tailscale IP를 구해 실행한다.
   `tailscale ip -4`가 실패하면 스크립트도 실패해야 한다.
@@ -277,7 +295,7 @@ Tailscale이 네트워크 경계와 전송 암호화를 담당하지만, 그것�
 
 ## 로컬 검증
 
-CI/CD가 없으므로 머지 전 `Vectio/`에서 아래를 모두 통과시킨다(`Cargo.toml` 생성 이후).
+CI/CD가 없으므로 머지 전 `Vectio/`에서 아래를 모두 통과시킨다.
 
 ```bash
 cargo fmt --check
@@ -300,6 +318,7 @@ cargo build --release
   이미지 시그니처 판별, 허용되지 않은 `Host`·`Origin` 거부, NFD 한글 파일명, Windows 예약 파일명,
   `push` 인자의 파일/텍스트 판별, `pull` 출력의 원본 일치(바이트 단위).
 - 테스트가 Tailscale 설치나 로그인 상태에 의존하지 않게 한다.
+- `tests/deploy.rs`는 `install.sh`가 root 실행을 거부하므로 root가 아닌 사용자로 실행해야 통과한다(Docker에서도 마찬가지).
 - OS 클립보드는 트레이트로 분리해 디스플레이 없는 환경에서도 테스트가 통과하게 한다.
 - 한 OS에서의 통과로 다른 OS를 검증했다고 보지 않는다. 릴리스 전 macOS, Windows, 우분투에서 각각 네이티브로
   빌드·테스트하고 `--clipboard`는 macOS와 Windows에서 실제로 확인한다.
