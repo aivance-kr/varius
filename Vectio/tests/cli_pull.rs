@@ -230,6 +230,18 @@ async fn 파일_저장() {
 }
 
 #[tokio::test]
+async fn 공백_든_이름은_따옴표_없이도_받는다() {
+    let env = Env::start().await;
+    env.file("Tab 1 widget.png", PNG).await;
+    // 셸이 쪼갠 단어들을 공백 하나로 이어 이름으로 쓴다. 뒤의 옵션은 그대로 옵션이다
+    saved(
+        env.pull(&["--file", "Tab", "1", "widget.png", "--force"])
+            .await,
+    );
+    assert_eq!(env.read("Tab 1 widget.png"), PNG);
+}
+
+#[tokio::test]
 async fn 이미지와_빈_파일() {
     let env = Env::start().await;
     let image = env.file("shot.png", PNG).await;
