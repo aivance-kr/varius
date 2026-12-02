@@ -125,20 +125,20 @@ systemctl status vectio
 
 ```bash
 full=$(tailscale status --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')
-echo "짧은 이름: http://${full%%.*}:8080"
-echo "전체 이름: http://$full:8080"
-echo "IP 주소:   http://$(tailscale ip -4):8080"
+echo "짧은 이름: http://${full%%.*}:18080"
+echo "전체 이름: http://$full:18080"
+echo "IP 주소:   http://$(tailscale ip -4):18080"
 ```
 
 4)단계와 같은 방법으로 Tailscale에서 이름을 직접 읽으므로 `bash`·`zsh` 어디서 붙여넣어도 같은 결과가 나옵니다. 출력 예:
 
 ```text
-짧은 이름: http://ubuntu-server:8080
-전체 이름: http://ubuntu-server.tail1234.ts.net:8080
-IP 주소:   http://100.101.102.103:8080
+짧은 이름: http://ubuntu-server:18080
+전체 이름: http://ubuntu-server.tail1234.ts.net:18080
+IP 주소:   http://100.101.102.103:18080
 ```
 
-전체 이름이 `.ts.net`으로 끝나지 않거나 짧은 이름이 비어 있으면 MagicDNS가 꺼져 있는 것입니다. 포트를 바꿨다면(`VECTIO_PORT`) `8080` 대신 그 값을 씁니다.
+전체 이름이 `.ts.net`으로 끝나지 않거나 짧은 이름이 비어 있으면 MagicDNS가 꺼져 있는 것입니다. 포트를 바꿨다면(`VECTIO_PORT`) `18080` 대신 그 값을 씁니다.
 두 이름은 4)단계에서 `deploy/vectio.env`에 쓴 값과 같아야 합니다. 다르면 4)단계 명령을 다시 실행하고 `sudo systemctl restart vectio`를 합니다.
 
 이것으로 서버 준비가 끝났습니다. 아래 2절에서 쓰는 주소는 여기서 출력된 **짧은 이름 주소**입니다.
@@ -150,7 +150,7 @@ IP 주소:   http://100.101.102.103:8080
 **Windows PC·Mac**
 
 1. <https://tailscale.com/download> 에서 Tailscale을 설치하고 같은 계정으로 로그인합니다.
-2. 브라우저(Chrome, Edge 등)에서 1절 6)단계에서 출력한 짧은 이름 주소(예: `http://ubuntu-server:8080`)에 접속합니다.
+2. 브라우저(Chrome, Edge 등)에서 1절 6)단계에서 출력한 짧은 이름 주소(예: `http://ubuntu-server:18080`)에 접속합니다.
 3. 자주 쓰면 즐겨찾기에 추가합니다.
 
 **Android 폰**
@@ -159,7 +159,7 @@ IP 주소:   http://100.101.102.103:8080
 2. Chrome에서 같은 주소에 접속합니다.
 3. 홈 화면에 두고 쓰려면 Chrome 메뉴(⋮) → **홈 화면에 추가**를 선택합니다.
 
-이름 주소가 열리지 않으면 6)단계에서 출력한 **IP 주소**(`http://100.x.y.z:8080`)로 접속합니다.
+이름 주소가 열리지 않으면 6)단계에서 출력한 **IP 주소**(`http://100.x.y.z:18080`)로 접속합니다.
 
 **쓰는 법**
 
@@ -184,11 +184,11 @@ cargo install --path . --locked
 
 ```bash
 RC=~/.bashrc; [ -n "$ZSH_VERSION" ] && RC=~/.zshrc
-echo "export VECTIO_URL=\"http://$(tailscale ip -4):8080\"" >> "$RC"
+echo "export VECTIO_URL=\"http://$(tailscale ip -4):18080\"" >> "$RC"
 . "$RC"
 ```
 
-> 서버가 `zsh`면 `~/.zshrc`에 등록됩니다. 포트를 바꿨다면(`VECTIO_PORT`) `8080`을 그 값으로 바꿉니다.
+> 서버가 `zsh`면 `~/.zshrc`에 등록됩니다. 포트를 바꿨다면(`VECTIO_PORT`) `18080`을 그 값으로 바꿉니다.
 > 서버 안에서는 이름 대신 위처럼 **Tailscale IP**를 씁니다. 서버에서 자기 이름은 `127.0.1.1`로 풀려 연결이 거부됩니다.
 
 `vectio list`가 오류 없이 끝나면 됩니다.
@@ -216,7 +216,7 @@ Tailscale이 켜진 상태에서 아래를 PowerShell에서 진행합니다. Win
 5. 서버 주소를 등록하고 **PowerShell 창을 닫았다가 새로 엽니다**.
 
    ```powershell
-   [Environment]::SetEnvironmentVariable("VECTIO_URL", "http://ubuntu-server:8080", "User")
+   [Environment]::SetEnvironmentVariable("VECTIO_URL", "http://ubuntu-server:18080", "User")
    ```
 
 6. 확인합니다. 오류 없이 끝나면 성공입니다.
@@ -265,8 +265,12 @@ Tailscale이 켜진 상태에서 아래를 PowerShell에서 진행합니다. Win
 
 ### 서버 설정 (선택)
 
-설정 파일이 없으면 포트 8080, 보관 24시간, 허용 이름은 `hostname` 출력 하나(전체 이름은 거부됨), 저장 위치 `Vectio/data/`로 동작합니다.
+설정 파일이 없으면 포트 18080, 보관 24시간, 허용 이름은 `hostname` 출력 하나(전체 이름은 거부됨), 저장 위치 `Vectio/data/`로 동작합니다.
 바꾸려면 `deploy/vectio.env`(예시: `deploy/vectio.env.example`)를 고치고 재시작합니다.
+
+> 기본 포트는 흔히 충돌하는 8080을 피해 **18080**입니다. 예전 기본값(8080)으로 설치한 서버는 업데이트 후 재시작하면
+> 18080으로 바뀌므로, 브라우저 즐겨찾기·`VECTIO_URL`·`ufw` 규칙·`tailscale serve` 대상 포트도 18080으로 바꿉니다.
+> 8080을 그대로 쓰려면 `deploy/vectio.env`에 `VECTIO_PORT=8080`을 적습니다.
 
 ```bash
 sudo systemctl restart vectio
@@ -288,7 +292,7 @@ deploy/serve.sh
 옵션을 직접 주려면 바이너리를 실행합니다. `--bind`는 필수이고 Tailscale 주소와 루프백만 받습니다.
 
 ```bash
-vectio serve --bind "$(tailscale ip -4):8080" --ttl 24h --allow-host ubuntu-server --allow-host ubuntu-server.tail1234.ts.net
+vectio serve --bind "$(tailscale ip -4):18080" --ttl 24h --allow-host ubuntu-server --allow-host ubuntu-server.tail1234.ts.net
 ```
 
 ### HTTPS 추가 (선택)
@@ -310,16 +314,16 @@ vectio serve --bind "$(tailscale ip -4):8080" --ttl 24h --allow-host ubuntu-serv
 
    ```bash
    sudo systemctl restart vectio
-   sudo tailscale serve --bg 8080
+   sudo tailscale serve --bg 18080
    ```
 
-4. 브라우저에서 서버 설치 6)단계에서 출력한 **전체 이름** 주소(`http://`를 `https://`로 바꾸고 `:8080`을 뺀 것, 예: `https://ubuntu-server.tail1234.ts.net`)로 접속합니다. **짧은 이름으로는 HTTPS가 되지 않습니다.**
+4. 브라우저에서 서버 설치 6)단계에서 출력한 **전체 이름** 주소(`http://`를 `https://`로 바꾸고 `:18080`을 뺀 것, 예: `https://ubuntu-server.tail1234.ts.net`)로 접속합니다. **짧은 이름으로는 HTTPS가 되지 않습니다.**
    기존 HTTP 주소도 계속 쓸 수 있습니다.
 
 끄려면 다음을 실행합니다.
 
 ```bash
-sudo tailscale serve --https=443 8080 off
+sudo tailscale serve --https=443 18080 off
 ```
 
 ### 문제 해결
@@ -328,11 +332,11 @@ sudo tailscale serve --https=443 8080 off
 |---|---|
 | `허브 주소가 없습니다` | `VECTIO_URL` 미설정. 설정 후 **새 셸·새 PowerShell 창**에서 실행 |
 | 브라우저·CLI 접속이 안 됨 | 기기의 Tailscale이 켜져 있는지, 서버에서 `systemctl status vectio`가 `active (running)`인지 확인 |
-| 이름으로는 안 되고 `http://100.x.y.z:8080`은 됨 | MagicDNS 꺼짐, 또는 Android의 Private DNS 설정 영향. 관리 콘솔에서 MagicDNS를 확인 |
+| 이름으로는 안 되고 `http://100.x.y.z:18080`은 됨 | MagicDNS 꺼짐, 또는 Android의 Private DNS 설정 영향. 관리 콘솔에서 MagicDNS를 확인 |
 | 이름으로 접속했는데 거부됨 | 접속에 쓴 이름이 `deploy/vectio.env`의 `VECTIO_ALLOW_HOSTS`에 없음. 짧은 이름과 전체 이름(`….ts.net`)은 별개라 둘 다 적고 `sudo systemctl restart vectio` |
 | 서비스가 계속 재시작됨 | `journalctl -u vectio -n 50`. `tailscale ip -4` 실패(Tailscale 로그아웃 상태 등)가 흔한 원인 |
-| `vectio list` 등이 `허브가 예상하지 못한 응답을 보냈습니다 (404 Not Found)` | 8080을 다른 프로그램이 이미 쓰는 경우. 서버에서 `journalctl -u vectio -n 20`에 `Address already in use`가 보이고 `curl -i http://127.0.0.1:8080/api/v1/items`가 Vectio 형식(`{"error":{...}}`)이 아닌 응답을 줌. `deploy/vectio.env`의 `VECTIO_PORT`를 안 쓰는 포트(예: 18080)로 바꾸고 `sudo systemctl restart vectio`, 클라이언트 `VECTIO_URL`의 포트도 같이 변경 |
-| 서버에서 `ufw`를 쓰는데 접속이 안 됨 | `sudo ufw allow in on tailscale0 to any port 8080 proto tcp` |
+| 브라우저나 `vectio list`가 `허브가 예상하지 못한 응답을 보냈습니다 (404 Not Found)` 등 엉뚱한 응답을 받음 | 포트를 다른 프로그램이 이미 쓰는 경우. 서버에서 `journalctl -u vectio -n 20`에 `Address already in use`가 보이면 `deploy/vectio.env`의 `VECTIO_PORT`를 안 쓰는 포트로 바꾸고 `sudo systemctl restart vectio`. 접속 주소와 `VECTIO_URL`의 포트도 같이 바꿈. 쓰는 포트는 `ss -ltnp \| grep 포트번호`로 확인 |
+| 서버에서 `ufw`를 쓰는데 접속이 안 됨 | `sudo ufw allow in on tailscale0 to any port 18080 proto tcp` |
 
 ## 기술 스택
 

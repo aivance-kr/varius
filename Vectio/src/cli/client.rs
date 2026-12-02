@@ -34,7 +34,7 @@ impl Client {
             Ok(base) if !base.is_empty() => Self::new(&base),
             Err(env::VarError::NotUnicode(_)) => Err(invalid_url()),
             Ok(_) | Err(env::VarError::NotPresent) => Err(CliError::Runtime(format!(
-                "허브 주소가 없습니다. {URL_ENV}을 설정하세요 (예: {URL_ENV}=http://ubuntu-server:8080)"
+                "허브 주소가 없습니다. {URL_ENV}을 설정하세요 (예: {URL_ENV}=http://ubuntu-server:18080)"
             ))),
         }
     }
@@ -180,7 +180,7 @@ pub(super) fn kind_name(kind: Kind) -> &'static str {
 /// 값에 계정 정보가 있을 수 있어 메시지에 넣지 않는다.
 fn invalid_url() -> CliError {
     CliError::Runtime(format!(
-        "{URL_ENV}이 올바른 http 또는 https 주소가 아닙니다 (예: {URL_ENV}=http://ubuntu-server:8080)"
+        "{URL_ENV}이 올바른 http 또는 https 주소가 아닙니다 (예: {URL_ENV}=http://ubuntu-server:18080)"
     ))
 }
 
