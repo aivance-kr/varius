@@ -132,7 +132,7 @@ CLI는 선택 기능입니다. 설치와 `VECTIO_URL` 등록은 [3. CLI 설치 (
 - 우분투 서버 systemd 서비스의 재부팅 후 자동 시작
 - LAN 등 tailnet 밖에서 Tailscale IP로 보낸 패킷의 거부
 - `tailscale serve` 경유 시 `Host`·`Origin` 값, SSE 즉시 전달, 1GB 업로드
-- Android 폰(Tailscale 앱 + Chrome)과 그 외 모바일 브라우저, Safari, Firefox에서의 웹 UI 동작
+- Safari, Firefox에서의 웹 UI 동작
 
 ## 개발
 
