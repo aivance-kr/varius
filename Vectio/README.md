@@ -311,6 +311,7 @@ sudo tailscale serve --https=443 8080 off
 | 이름으로는 안 되고 `http://100.x.y.z:8080`은 됨 | MagicDNS 꺼짐, 또는 Android의 Private DNS 설정 영향. 관리 콘솔에서 MagicDNS를 확인 |
 | 이름으로 접속했는데 거부됨 | 접속에 쓴 이름이 `deploy/vectio.env`의 `VECTIO_ALLOW_HOSTS`에 없음. 짧은 이름과 전체 이름(`….ts.net`)은 별개라 둘 다 적고 `sudo systemctl restart vectio` |
 | 서비스가 계속 재시작됨 | `journalctl -u vectio -n 50`. `tailscale ip -4` 실패(Tailscale 로그아웃 상태 등)가 흔한 원인 |
+| `vectio list` 등이 `허브가 예상하지 못한 응답을 보냈습니다 (404 Not Found)` | 8080을 다른 프로그램이 이미 쓰는 경우. 서버에서 `journalctl -u vectio -n 20`에 `Address already in use`가 보이고 `curl -i http://127.0.0.1:8080/api/v1/items`가 Vectio 형식(`{"error":{...}}`)이 아닌 응답을 줌. `deploy/vectio.env`의 `VECTIO_PORT`를 안 쓰는 포트(예: 18080)로 바꾸고 `sudo systemctl restart vectio`, 클라이언트 `VECTIO_URL`의 포트도 같이 변경 |
 | 서버에서 `ufw`를 쓰는데 접속이 안 됨 | `sudo ufw allow in on tailscale0 to any port 8080 proto tcp` |
 
 ## 기술 스택
