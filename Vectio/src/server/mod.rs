@@ -7,6 +7,7 @@ mod guard;
 mod receive;
 mod routes;
 pub mod store;
+mod ui;
 mod upload;
 
 use std::{
@@ -216,6 +217,7 @@ pub fn router(state: AppState, limits: Limits) -> Router {
     let max_item = limits.max_file.max(limits.max_text);
     let max_body = usize::try_from(max_item.saturating_add(BODY_OVERHEAD)).unwrap_or(usize::MAX);
     Router::new()
+        .route("/", get(ui::index))
         .route(
             "/api/v1/items",
             get(routes::list)
