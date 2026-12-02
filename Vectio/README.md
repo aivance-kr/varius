@@ -31,188 +31,282 @@ Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 �
 
 ## 사용법
 
-### 1. 서버 실행
+전체 순서는 다음과 같습니다. **서버(우분투) → 클라이언트(Windows, Android)** 순으로 진행합니다.
 
-메인 서버에서 한 번 실행합니다. Tailscale IP에만 바인딩하므로 내부망 전용으로 동작하고,
-항목은 24시간 후 자동 만료됩니다.
+1. 모든 기기를 같은 Tailscale 계정(tailnet)에 로그인시킵니다.
+2. 우분투 서버에 Vectio를 설치하고 systemd로 상주시킵니다.
+3. Windows PC에서는 CLI(`vectio`) 또는 브라우저로, Android 폰에서는 브라우저로 접속합니다.
+
+아래 예시의 `ubuntu-server`는 **서버의 MagicDNS 이름**입니다. 실제 서버 이름으로 바꿔 입력합니다
+(Tailscale 관리 콘솔 Machines 목록 또는 서버에서 `hostname` 출력으로 확인).
+
+### 0. 사전 준비 (모든 기기 공통)
+
+1. [Tailscale 관리 콘솔](https://login.tailscale.com/admin/dns)의 DNS 페이지에서 **MagicDNS**를 켭니다.
+2. 서버·Windows PC·Android 폰 모두에 Tailscale을 설치하고 **같은 계정으로 로그인**합니다(아래 각 절에 설치 방법이 있습니다).
+
+### 1. 우분투 서버 설치
+
+터미널은 SSH로 접속한 일반 사용자 계정(root 아님)입니다.
+
+**1) Tailscale 설치·로그인**
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+```
+
+```bash
+sudo tailscale up
+```
+
+출력되는 URL을 브라우저에서 열어 로그인합니다. 다음 명령이 `100.`으로 시작하는 주소를 출력하면 정상입니다.
+
+```bash
+tailscale ip -4
+```
+
+**2) 빌드 도구 설치**
+
+```bash
+sudo apt update && sudo apt install -y build-essential git curl
+```
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+```
+
+설치 중 묻는 항목은 기본값(`1`)을 선택합니다. 이어서 현재 셸에 반영하고 버전을 확인합니다(1.89 이상이어야 합니다).
+
+```bash
+. "$HOME/.cargo/env"
+rustc --version
+```
+
+**3) 소스 받기·빌드** (수 분 걸립니다)
+
+```bash
+git clone https://github.com/aivance-kr/varius.git ~/varius
+cd ~/varius/Vectio
+cargo build --release
+```
+
+**4) 서버 이름 확인**
+
+서비스는 접속 허용 이름으로 `hostname` 출력을 씁니다. 다음 명령의 출력이 Tailscale 관리 콘솔의 이 서버 이름과 **같으면 이 단계는 끝**입니다.
+
+```bash
+hostname
+```
+
+다르면 설정 파일을 만들어 이름을 지정합니다(예: 콘솔의 이름이 `ubuntu-server`일 때).
+
+```bash
+cp deploy/vectio.env.example deploy/vectio.env
+```
+
+`deploy/vectio.env`에서 `#VECTIO_ALLOW_HOSTS=...` 줄의 `#`을 지우고 이름을 고칩니다.
+
+```
+VECTIO_ALLOW_HOSTS="ubuntu-server"
+```
+
+**5) systemd 서비스 등록**
+
+`~/varius/Vectio` 디렉터리에서 실행합니다. `sudo` 비밀번호를 한 번 묻습니다.
+
+```bash
+deploy/install.sh
+```
+
+**6) 동작 확인**
+
+```bash
+systemctl status vectio
+```
+
+`active (running)`이 보이면 서버가 떠 있습니다. 로그는 `journalctl -u vectio -f`로 봅니다.
+서버에서 CLI를 쓰려면 바이너리를 PATH에 설치하고 주소를 등록합니다.
+
+```bash
+cargo install --path . --locked
+```
+
+```bash
+echo 'export VECTIO_URL="http://ubuntu-server:8080"' >> ~/.bashrc
+. ~/.bashrc
+```
+
+```bash
+vectio list
+```
+
+오류 없이 끝나면 서버 준비가 끝났습니다.
+
+> `vectio serve`를 직접 실행하는 방법과 설정값(포트·보관 시간·저장 위치)은 아래 [서버 설정](#서버-설정-선택)을 보세요.
+> 서버에서는 `--clipboard`를 쓸 수 없습니다(디스플레이 세션이 없음). 파이프나 파일 인자를 사용하세요.
+
+### 2. Windows PC
+
+두 가지 중 하나를 고릅니다. **브라우저만 쓸 거면 A만 하면 됩니다.**
+
+**A. 브라우저로 사용 (설치할 것: Tailscale뿐)**
+
+1. <https://tailscale.com/download> 에서 Windows용 Tailscale을 설치하고 같은 계정으로 로그인합니다.
+2. 브라우저에서 `http://ubuntu-server:8080`에 접속합니다.
+
+**B. CLI(`vectio`) 사용**
+
+A를 먼저 하고, 아래를 PowerShell에서 진행합니다. Windows 빌드는 아직 실제 환경에서 확인하지 못했습니다([검증 현황](#검증-현황)).
+
+1. [Git for Windows](https://git-scm.com/download/win)를 설치합니다.
+2. [rustup-init.exe](https://rustup.rs)를 실행합니다. Visual Studio Build Tools 설치를 안내하면 **"C++를 사용한 데스크톱 개발"** 워크로드를 선택해 설치하고, 이후 기본값(`1`)으로 진행합니다.
+3. **새 PowerShell 창**을 열고 버전을 확인합니다(1.89 이상).
+
+   ```powershell
+   rustc --version
+   ```
+
+4. 소스를 받아 설치합니다(수 분 걸립니다).
+
+   ```powershell
+   git clone https://github.com/aivance-kr/varius.git $HOME\varius
+   cd $HOME\varius\Vectio
+   cargo install --path . --locked
+   ```
+
+5. 서버 주소를 등록하고 **PowerShell 창을 닫았다가 새로 엽니다**.
+
+   ```powershell
+   [Environment]::SetEnvironmentVariable("VECTIO_URL", "http://ubuntu-server:8080", "User")
+   ```
+
+6. 확인합니다. 오류 없이 끝나면 성공입니다.
+
+   ```powershell
+   vectio list
+   ```
+
+7. 사용합니다.
+
+   ```powershell
+   vectio push C:\Users\me\build.zip     # 파일 올리기
+   vectio push --clipboard               # Windows 클립보드(텍스트·이미지) 올리기
+   vectio pull --clipboard               # 최신 텍스트·이미지를 Windows 클립보드로 받기
+   vectio list                           # 목록 보기
+   vectio pull --file build.zip          # 파일 받기(현재 폴더에 저장)
+   ```
+
+> PowerShell 5.1의 `|` 파이프는 바이너리를 보존하지 못하고 한글이 깨질 수 있습니다.
+> Windows에서는 `--clipboard`나 파일 경로 인자를 쓰세요. PowerShell 7.4 이상은 파이프가 안전합니다.
+
+### 3. Android 폰
+
+Android에는 CLI가 없고 **브라우저로만** 사용합니다.
+
+1. Play 스토어에서 **Tailscale**을 설치하고 같은 계정으로 로그인합니다. VPN 연결 허용 창이 뜨면 허용하고, 앱에서 Tailscale을 **켭니다**(연결됨 상태).
+2. Chrome에서 `http://ubuntu-server:8080`에 접속합니다.
+   - 열리지 않으면 서버의 Tailscale IP로 접속합니다. 서버에서 `tailscale ip -4`로 확인한 `http://100.x.y.z:8080`입니다.
+3. 홈 화면에 두고 쓰려면 Chrome 메뉴(⋮) → **홈 화면에 추가**를 선택합니다.
+4. 사용합니다.
+   - **텍스트 올리기**: 입력창에 붙여넣고 전송합니다.
+   - **파일 올리기**: **파일 선택** 버튼으로 고릅니다.
+   - **받기**: 타임라인의 항목을 터치합니다. 텍스트는 복사 버튼을 누르면 클립보드로 들어갑니다.
+   - **이미지 복사**는 HTTP에서 안 됩니다. HTTPS를 구성하거나(아래 [HTTPS 추가](#https-추가-선택)) 이미지를 다운로드해서 쓰세요.
+
+### 4. 사용 예 (CLI 공통)
+
+서버·Windows·macOS 어디서든 `VECTIO_URL`이 등록되어 있으면 같습니다. 예시는 bash 기준입니다.
+
+| 하고 싶은 일 | 명령 |
+|---|---|
+| 로그를 파이프로 보내기 | `cat error.log \| vectio push` |
+| 텍스트 보내기 | `vectio push "hello"` |
+| 파일 보내기 | `vectio push ./build.tar.gz` |
+| 이미지를 파이프로 보내기 | `cat shot.png \| vectio push` |
+| OS 클립보드 보내기 | `vectio push --clipboard` |
+| 최신 텍스트 출력 | `vectio pull` |
+| 최신 텍스트를 macOS 클립보드로 | `vectio pull \| pbcopy` |
+| 최신 항목을 OS 클립보드로 | `vectio pull --clipboard` |
+| 목록 보기 | `vectio list` |
+| 파일 받기 | `vectio pull --file build.tar.gz` |
+| 저장 위치 지정·덮어쓰기 | `vectio pull --file build.tar.gz --output ~/Downloads --force` |
+
+- `push` 인자는 존재하는 파일이면 파일로, 아니면 텍스트로 보냅니다. 무엇으로 보냈는지 `stderr`에 표시됩니다.
+  강제로 지정하려면 `--file <경로>` 또는 `--text <값>`을 씁니다.
+- `--clipboard`는 macOS·Windows에서 지원하고, 디스플레이가 없는 우분투 서버에서는 지원하지 않습니다.
+
+> API 키나 비밀번호를 명령 인자로 넘기면 셸 기록과 프로세스 목록에 남습니다.
+> 민감한 값은 `pbpaste | vectio push`처럼 파이프로 보내세요. 올린 값은 만료 전까지 허브에 접근 가능한 tailnet 기기에서 볼 수 있습니다.
+
+### 서버 설정 (선택)
+
+설정 파일이 없으면 포트 8080, 보관 24시간, 허용 이름 `hostname` 출력, 저장 위치 `Vectio/data/`로 동작합니다.
+바꾸려면 `deploy/vectio.env`(예시: `deploy/vectio.env.example`)를 고치고 재시작합니다.
+
+```bash
+sudo systemctl restart vectio
+```
+
+| 작업 | 명령 |
+|---|---|
+| 상태 | `systemctl status vectio` |
+| 로그 | `journalctl -u vectio -f` |
+| 갱신 | `cd ~/varius && git pull && cd Vectio && cargo build --release && sudo systemctl restart vectio` |
+| 삭제 | `sudo systemctl disable --now vectio` |
+
+서비스 없이 직접 실행하려면(설정 파일은 동일하게 읽습니다) 다음을 씁니다.
+
+```bash
+deploy/serve.sh
+```
+
+옵션을 직접 주려면 바이너리를 실행합니다. `--bind`는 필수이고 Tailscale 주소와 루프백만 받습니다.
 
 ```bash
 vectio serve --bind "$(tailscale ip -4):8080" --ttl 24h --allow-host ubuntu-server
 ```
 
-`ubuntu-server`는 접속에 사용할 서버의 MagicDNS 이름입니다. 실제 환경의 이름으로 바꿔 실행합니다.
+### HTTPS 추가 (선택)
 
-#### 상시 운영 (systemd)
-
-우분투 서버에서 systemd 서비스로 상시 실행합니다. 저장소를 받은 사용자(root 아님)로 `Vectio/` 디렉터리에서 실행합니다.
-저장소 경로에 공백이나 `%`가 있으면 설치되지 않습니다.
-
-```bash
-cargo build --release
-deploy/install.sh
-```
-
-`install.sh`는 현재 사용자와 저장소 절대 경로로 `deploy/vectio.service`를 만들고
-`sudo systemctl enable --now`로 등록합니다. 등록 뒤 상태는 다음으로 확인합니다.
-
-```bash
-systemctl status vectio
-journalctl -u vectio -f
-```
-
-설정 파일은 선택입니다. 없으면 포트 8080, 보관 24시간, 허용 이름 `hostname` 출력, 저장 위치 `Vectio/data/`로 동작합니다.
-바꾸려면 예시를 복사해 고친 뒤 재시작합니다.
-
-```bash
-cp deploy/vectio.env.example deploy/vectio.env
-sudo systemctl restart vectio
-```
-
-수동 실행(`deploy/serve.sh`)도 같은 설정 파일을 읽어 systemd와 똑같이 동작합니다.
-
-갱신:
-
-```bash
-git pull
-cargo build --release
-sudo systemctl restart vectio
-```
-
-삭제:
-
-```bash
-sudo systemctl disable --now vectio
-```
-
-#### HTTPS 추가 (선택)
-
-웹 UI에서 이미지를 클립보드로 복사하려면 HTTPS가 필요합니다. 텍스트·파일 공유는 HTTP만으로 사용할 수 있습니다.
+웹 UI에서 **이미지를 클립보드로 복사**하려면 HTTPS가 필요합니다. 텍스트·파일 공유는 HTTP만으로 됩니다.
 
 > **주의:** HTTPS 인증서를 발급하면 서버 이름과 tailnet DNS 이름이 공개 Certificate Transparency 로그에 영구히 남습니다.
 > 기기 이름에 민감한 정보가 있다면 먼저 이름을 바꾸세요.
 
-1. Tailscale 관리 콘솔의 DNS 페이지에서 MagicDNS와 HTTPS Certificates를 켭니다.
-2. 루프백 주소와 전체 MagicDNS 이름을 추가해 서버를 실행합니다. `<tailnet>`은 관리 콘솔 DNS 페이지에 표시된 tailnet 이름에서 `.ts.net` 앞부분입니다.
-
-   systemd로 운영한다면 `deploy/vectio.env`에 다음을 적고 재시작합니다.
+1. Tailscale 관리 콘솔 DNS 페이지에서 **HTTPS Certificates**를 켭니다. 같은 페이지의 tailnet 이름(`xxxx.ts.net`)을 확인합니다.
+2. 서버의 `deploy/vectio.env`에 다음을 적습니다(`<tailnet>`은 `.ts.net` 앞부분).
 
    ```
    VECTIO_LOOPBACK=1
    VECTIO_ALLOW_HOSTS="ubuntu-server ubuntu-server.<tailnet>.ts.net"
    ```
 
+3. 서버에서 재시작하고 HTTPS 중계를 켭니다. 재부팅 후에도 유지됩니다.
+
    ```bash
    sudo systemctl restart vectio
-   ```
-
-   수동으로 실행한다면 다음 명령을 씁니다.
-
-   ```
-   vectio serve --bind "$(tailscale ip -4):8080" --bind 127.0.0.1:8080 --ttl 24h --allow-host ubuntu-server --allow-host ubuntu-server.<tailnet>.ts.net
-   ```
-
-3. Tailscale이 HTTPS로 중계하게 합니다. 재부팅 후에도 유지됩니다.
-
-   ```bash
    sudo tailscale serve --bg 8080
    ```
 
-이후 `https://ubuntu-server.<tailnet>.ts.net`으로 접속합니다. 짧은 이름은 HTTPS에서 쓸 수 없습니다.
-기존 HTTP 주소도 계속 사용할 수 있습니다. HTTPS를 끄려면 다음을 실행합니다.
+4. 브라우저에서 `https://ubuntu-server.<tailnet>.ts.net`으로 접속합니다. **짧은 이름으로는 HTTPS가 되지 않습니다.**
+   기존 HTTP 주소도 계속 쓸 수 있습니다.
+
+끄려면 다음을 실행합니다.
 
 ```bash
 sudo tailscale serve --https=443 8080 off
 ```
 
-### 2. CLI
+### 문제 해결
 
-서버 주소를 환경변수에 등록합니다. IP 대신 Tailscale MagicDNS 이름을 쓰면 IP가 바뀌어도 그대로 쓸 수 있습니다.
-
-macOS·우분투에서는 셸 설정 파일(`~/.zshrc`, `~/.bashrc` 등)에 넣습니다.
-
-```bash
-export VECTIO_URL="http://ubuntu-server:8080"
-```
-
-Windows PowerShell에서는 아래 명령을 실행한 뒤 새 창을 엽니다.
-
-```powershell
-[Environment]::SetEnvironmentVariable("VECTIO_URL", "http://ubuntu-server:8080", "User")
-```
-
-파이프로 텍스트나 로그를 전송합니다.
-
-```bash
-cat error.log | vectio push
-```
-
-텍스트를 직접 전송합니다.
-
-```bash
-vectio push "hello from server"
-```
-
-파일을 업로드합니다. 인자가 존재하는 파일이면 파일로, 아니면 텍스트로 전송합니다.
-
-```bash
-vectio push ./build.tar.gz
-```
-
-가장 최근에 올라온 텍스트를 출력합니다.
-
-```bash
-vectio pull
-```
-
-macOS에서는 바로 클립보드에 넣을 수 있습니다.
-
-```bash
-vectio pull | pbcopy
-```
-
-OS 클립보드의 텍스트나 이미지를 그대로 전송하고, 다른 기기의 클립보드로 받습니다.
-
-```bash
-vectio push --clipboard
-```
-
-```bash
-vectio pull --clipboard
-```
-
-이미지를 파이프로 전송합니다.
-
-```bash
-cat shot.png | vectio push
-```
-
-목록을 확인하고 특정 파일을 내려받습니다.
-
-```bash
-vectio list
-```
-
-```bash
-vectio pull --file build.tar.gz
-```
-
-| 환경 | `--clipboard` | 비고 |
-|---|---|---|
-| macOS | 지원 | `pbcopy`/`pbpaste` 파이프도 사용 가능(텍스트) |
-| Windows | 지원 | PowerShell 5.1 파이프는 바이너리·한글이 깨질 수 있어 `--clipboard`나 파일 인자를 권장 |
-| 우분투 서버 | 미지원 | 디스플레이 세션이 없으면 OS 클립보드가 없음. 파이프나 파일 인자 사용 |
-
-> API 키나 비밀번호를 명령 인자로 넘기면 셸 기록과 프로세스 목록에 남습니다.
-> 민감한 값은 `pbpaste | vectio push`처럼 파이프로 보내세요. 올린 값은 만료 전까지 허브에 접근 가능한 tailnet 기기에서 볼 수 있습니다.
-
-### 3. 웹 브라우저 (모바일·GUI)
-
-브라우저에서 `http://ubuntu-server:8080`에 접속합니다.
-
-- **텍스트**: 입력창에 붙여넣고 전송하면 CLI로 올린 로그와 함께 타임라인에 표시되고, 원클릭으로 복사할 수 있습니다.
-- **이미지**: 캡처 이미지를 붙여넣으면 업로드되고 타임라인에 미리보기가 표시됩니다. HTTPS로 접속하면 원클릭으로 복사하고, HTTP에서는 복사 버튼 대신
-  다운로드나 브라우저의 "이미지 복사" 메뉴를 사용합니다.
-- **파일**: 화면 어디든 드래그 앤 드롭하면 즉시 업로드됩니다. 모바일에서도 터치 한 번으로 내려받습니다.
+| 증상 | 확인 |
+|---|---|
+| `허브 주소가 없습니다` | `VECTIO_URL` 미설정. 설정 후 **새 셸·새 PowerShell 창**에서 실행 |
+| 브라우저·CLI 접속이 안 됨 | 기기의 Tailscale이 켜져 있는지, 서버에서 `systemctl status vectio`가 `active (running)`인지 확인 |
+| 이름으로는 안 되고 `http://100.x.y.z:8080`은 됨 | MagicDNS 꺼짐, 또는 Android의 Private DNS 설정 영향. 관리 콘솔에서 MagicDNS를 확인 |
+| 이름으로 접속했는데 거부됨 | 접속에 쓴 이름이 `VECTIO_ALLOW_HOSTS`에 없음. 짧은 이름과 전체 이름은 별개라 둘 다 적고 재시작 |
+| 서비스가 계속 재시작됨 | `journalctl -u vectio -n 50`. `tailscale ip -4` 실패(Tailscale 로그아웃 상태 등)가 흔한 원인 |
+| 서버에서 `ufw`를 쓰는데 접속이 안 됨 | `sudo ufw allow in on tailscale0 to any port 8080 proto tcp` |
 
 ## 기술 스택
 
@@ -236,6 +330,9 @@ vectio pull --file build.tar.gz
 
 - Rust 1.89 이상과 Cargo(현재 의존성 조합이 요구하는 최소 버전), C 컴파일러
 - 서버와 각 PC에 Tailscale 설치 및 같은 tailnet 로그인, MagicDNS 활성화
+- Android 폰은 Tailscale 앱과 브라우저만 있으면 됩니다(Rust 불필요)
+
+설치 절차는 위 [사용법](#사용법)에 단계별로 있습니다.
 
 ## 보안
 
@@ -268,7 +365,7 @@ vectio pull --file build.tar.gz
 - 우분투 서버 systemd 서비스의 재부팅 후 자동 시작
 - LAN 등 tailnet 밖에서 Tailscale IP로 보낸 패킷의 거부
 - `tailscale serve` 경유 시 `Host`·`Origin` 값, SSE 즉시 전달, 1GB 업로드
-- 모바일 브라우저, Safari, Firefox에서의 웹 UI 동작
+- Android 폰(Tailscale 앱 + Chrome)과 그 외 모바일 브라우저, Safari, Firefox에서의 웹 UI 동작
 
 ## 개발
 
