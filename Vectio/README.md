@@ -144,9 +144,7 @@ vectio list
 
 ```bash
 . deploy/vectio.env
-set -- $VECTIO_ALLOW_HOSTS
-echo "짧은 이름: http://$1:8080"
-echo "전체 이름: http://$2:8080"
+echo "$VECTIO_ALLOW_HOSTS" | awk -v p="${VECTIO_PORT:-8080}" '{ print "짧은 이름: http://" $1 ":" p; print "전체 이름: http://" $2 ":" p }'
 ```
 
 이후 Windows·Android 절의 `http://ubuntu-server:8080`은 여기에 출력된 **짧은 이름 주소**로 바꿔 입력합니다.
