@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "torrefactio"
+version = "0.1.0"
+description = "Artisan 로스팅 로그(.alog)를 CSV·Google 시트로 정리"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+sheets = ["gspread>=6"]
+
+[project.scripts]
+torrefactio = "torrefactio.cli:main"
+
+[tool.setuptools]
+packages = ["torrefactio"]

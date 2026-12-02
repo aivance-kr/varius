@@ -5,9 +5,10 @@
 Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 초고속 공유하는 Rust 기반 셀프호스팅 허브입니다.
 같은 tailnet에 속한 서버와 PC 사이에서 외부 클라우드를 거치지 않고 파일과 클립보드를 주고받는 것이 목적입니다.
 
-> **현재 상태: 설계 단계.** 아직 구현된 코드가 없습니다. 아래 기능과 사용법은 구현 목표이며 바뀔 수 있습니다.
+> **현재 상태: 구현 완료, 로컬 검증 통과.** macOS와 Docker `rust:1.89`(Linux)에서 검증했습니다.
+> 실제 환경이 필요한 항목은 [검증 현황](#검증-현황)에 미확인으로 남겨 두었습니다.
 
-## 목표 기능
+## 기능
 
 - **파일 공유** — 파일을 메모리에 모두 올리지 않고 디스크와 네트워크 사이에서 바로 스트리밍합니다.
 - **클립보드 공유** — 텍스트와 이미지를 올리고 다른 기기에서 CLI나 웹 UI로 받습니다.
@@ -28,7 +29,7 @@ Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 �
 
 바이너리 `vectio` 하나가 서버와 CLI 클라이언트를 겸합니다.
 
-## 사용법 (예정)
+## 사용법
 
 ### 1. 서버 실행
 
@@ -40,7 +41,48 @@ vectio serve --bind "$(tailscale ip -4):8080" --ttl 24h --allow-host ubuntu-serv
 ```
 
 `ubuntu-server`는 접속에 사용할 서버의 MagicDNS 이름입니다. 실제 환경의 이름으로 바꿔 실행합니다.
-상시 운영은 우분투 서버의 systemd 서비스로 실행하며, 유닛과 설치 절차는 구현 시 `deploy/`에 추가합니다.
+
+#### 상시 운영 (systemd)
+
+우분투 서버에서 systemd 서비스로 상시 실행합니다. 저장소를 받은 사용자(root 아님)로 `Vectio/` 디렉터리에서 실행합니다.
+저장소 경로에 공백이나 `%`가 있으면 설치되지 않습니다.
+
+```bash
+cargo build --release
+deploy/install.sh
+```
+
+`install.sh`는 현재 사용자와 저장소 절대 경로로 `deploy/vectio.service`를 만들고
+`sudo systemctl enable --now`로 등록합니다. 등록 뒤 상태는 다음으로 확인합니다.
+
+```bash
+systemctl status vectio
+journalctl -u vectio -f
+```
+
+설정 파일은 선택입니다. 없으면 포트 8080, 보관 24시간, 허용 이름 `hostname` 출력, 저장 위치 `Vectio/data/`로 동작합니다.
+바꾸려면 예시를 복사해 고친 뒤 재시작합니다.
+
+```bash
+cp deploy/vectio.env.example deploy/vectio.env
+sudo systemctl restart vectio
+```
+
+수동 실행(`deploy/serve.sh`)도 같은 설정 파일을 읽어 systemd와 똑같이 동작합니다.
+
+갱신:
+
+```bash
+git pull
+cargo build --release
+sudo systemctl restart vectio
+```
+
+삭제:
+
+```bash
+sudo systemctl disable --now vectio
+```
 
 #### HTTPS 추가 (선택)
 
@@ -51,6 +93,19 @@ vectio serve --bind "$(tailscale ip -4):8080" --ttl 24h --allow-host ubuntu-serv
 
 1. Tailscale 관리 콘솔의 DNS 페이지에서 MagicDNS와 HTTPS Certificates를 켭니다.
 2. 루프백 주소와 전체 MagicDNS 이름을 추가해 서버를 실행합니다. `<tailnet>`은 관리 콘솔 DNS 페이지에 표시된 tailnet 이름에서 `.ts.net` 앞부분입니다.
+
+   systemd로 운영한다면 `deploy/vectio.env`에 다음을 적고 재시작합니다.
+
+   ```
+   VECTIO_LOOPBACK=1
+   VECTIO_ALLOW_HOSTS="ubuntu-server ubuntu-server.<tailnet>.ts.net"
+   ```
+
+   ```bash
+   sudo systemctl restart vectio
+   ```
+
+   수동으로 실행한다면 다음 명령을 씁니다.
 
    ```
    vectio serve --bind "$(tailscale ip -4):8080" --bind 127.0.0.1:8080 --ttl 24h --allow-host ubuntu-server --allow-host ubuntu-server.<tailnet>.ts.net
@@ -172,11 +227,14 @@ vectio pull --file build.tar.gz
 | [`arboard`](https://docs.rs/arboard), [`image`](https://docs.rs/image) | OS 클립보드 텍스트·이미지 처리 |
 | [`futures-util`](https://docs.rs/futures-util) | 스트림 변환 |
 | [`unicode-normalization`](https://docs.rs/unicode-normalization) | OS 간 한글 파일명 일치 |
+| [`serde`](https://docs.rs/serde), [`serde_json`](https://docs.rs/serde_json) | 메타데이터와 API 직렬화 |
+| [`uuid`](https://docs.rs/uuid) | 항목 ID |
+| [`tempfile`](https://docs.rs/tempfile) | 다운로드 임시 파일 |
 | [Tailscale](https://tailscale.com/) | 기기 간 암호화 네트워크 |
 
 ## 준비물
 
-- Rust 1.88 이상과 Cargo(현재 의존성 조합이 요구하는 최소 버전), C 컴파일러
+- Rust 1.89 이상과 Cargo(현재 의존성 조합이 요구하는 최소 버전), C 컴파일러
 - 서버와 각 PC에 Tailscale 설치 및 같은 tailnet 로그인, MagicDNS 활성화
 
 ## 보안
@@ -184,12 +242,38 @@ vectio pull --file build.tar.gz
 - tailnet 내부 전용입니다. 공인 인터넷이나 Tailscale Funnel로 공개하지 않습니다.
 - 서버는 모든 인터페이스(`0.0.0.0`)가 아니라 Tailscale 주소에만 바인딩합니다.
   HTTPS를 구성할 때만 루프백(`127.0.0.1`)을 추가합니다.
+- 접속한 기기의 주소도 검사해 tailnet과 루프백이 아니면 거부합니다.
+- 앱 자체 인증은 없습니다. 허브에 접속할 수 있는 tailnet 기기와 **허브 서버의 다른 로컬 계정**은 모든 항목을 읽고 지울 수 있습니다.
 - HTTP로 접속하면 브라우저의 Clipboard API를 쓸 수 없어 텍스트를 호환 방식으로 복사합니다.
   브라우저에 따라 수동 복사가 필요할 수 있습니다.
 
+## 검증 현황
+
+2026-12-02 기준.
+
+### 확인함
+
+- macOS(arm64): `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `cargo build --release` 모두 통과.
+- 1GiB 파일 업로드·다운로드(릴리스 바이너리, 루프백): SHA-256 일치. 0.5초 간격 RSS 최댓값은 서버 약 15MB, CLI 약 14MB이고
+  100MB 전송(서버 약 9MB)과 차이가 64MB 미만이라 파일 크기에 비례해 메모리를 쓰지 않습니다.
+- Docker `rust:1.89`(Linux, 최소 Rust 버전): `cargo test`와 `cargo build --release` 통과.
+  디스플레이가 없는 컨테이너에서 `push --clipboard`는 `OS 클립보드를 열 수 없습니다` 안내와 함께 종료 코드 1로 끝납니다.
+  - `tests/deploy.rs`는 `install.sh`가 root 실행을 거부하므로 컨테이너에서 root가 아닌 사용자로 실행해야 통과합니다.
+
+### 미확인 (실제 환경 필요)
+
+아래는 확인하지 못했습니다. 사용 중 문제가 생기면 이 목록을 먼저 의심하세요.
+
+- Windows 빌드와 클립보드(`--clipboard`)
+- 우분투 서버 systemd 서비스의 재부팅 후 자동 시작
+- LAN 등 tailnet 밖에서 Tailscale IP로 보낸 패킷의 거부
+- `tailscale serve` 경유 시 `Host`·`Origin` 값, SSE 즉시 전달, 1GB 업로드
+- 모바일 브라우저, Safari, Firefox에서의 웹 UI 동작
+
 ## 개발
 
-개발 규칙, 로컬 검증 명령, 미결정 사항은 [`CLAUDE.md`](CLAUDE.md)를 참고하세요.
+개발 규칙과 로컬 검증 명령은 [`CLAUDE.md`](CLAUDE.md), 세부 설계는
+[설계 문서](docs/superpowers/specs/2026-12-01-vectio-design.md)를 참고하세요.
 
 ## 라이선스
 

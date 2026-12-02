@@ -14,8 +14,8 @@ Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 �
 - **형태**: 바이너리 하나(`vectio`)가 서버(`serve`)와 CLI 클라이언트(`push`/`pull`/`list`)를 겸한다.
 - **클립보드**: 텍스트와 이미지를 명시적으로 올리고 받는다. OS 클립보드 자동 동기화는 하지 않는다.
 - **실행 환경**: 서버는 우분투 서버에서 systemd로 상주한다. 클라이언트(CLI·웹)는 macOS, Windows, 우분투 서버를 모두 지원한다.
-- **현재 상태**: 설계 단계. 아직 소스 코드가 없다. "확정 사항"과 "미결정 사항"을 구분해서 읽고,
-  미결정 사항은 임의로 정하지 말고 사용자에게 확인한 뒤 이 문서에 반영한다.
+- **현재 상태**: 구현 완료. 로컬 검증(macOS, Docker `rust:1.89`)은 통과했고 실제 환경 항목은 README의 "검증 현황"에 미확인으로 기록했다. 세부 설계는
+  [설계 문서](docs/superpowers/specs/2026-12-01-vectio-design.md)를 따르고, 거기에 없는 사용자 결정은 확인 후 반영한다.
 
 ## 기술 스택 (확정)
 
@@ -31,9 +31,13 @@ Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 �
 | `image` | `png`(기본 features 끔) | 클립보드 RGBA ↔ PNG 변환 |
 | `futures-util` | — | 스트림 변환(`TryStreamExt::map_err` 등) |
 | `unicode-normalization` | — | 파일명 NFC 정규화(macOS와 Windows/Linux 간 한글 파일명 일치) |
+| `serde` | `derive` | API·메타데이터 직렬화 |
+| `serde_json` | — | `meta.json`, API 응답 |
+| `uuid` | `v4`, `v7` | 항목 ID(v7), CSP nonce(v4) |
+| `tempfile` | — | CLI 다운로드 임시 파일, 테스트 임시 디렉터리 |
 
 `Cargo.toml` 의존성 기준(2026-12-01에 `cargo check`로 macOS arm64에서 컴파일을 확인.
-Windows·Linux 빌드는 미검증):
+Linux 빌드는 Docker `rust:1.89`에서 확인, Windows 빌드는 미검증):
 
 ```toml
 [dependencies]
@@ -44,12 +48,16 @@ futures-util = "0.3.34"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 reqwest = { version = "0.13.5", features = ["multipart", "stream"] }
 rust-embed = "8.14.0"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tempfile = "3.27.0"
 tokio = { version = "1.54.1", features = ["full"] }
 tokio-util = { version = "0.7.20", features = ["io"] }
 unicode-normalization = "0.1.26"
+uuid = { version = "1.29.3", features = ["v4", "v7"] }
 ```
 
-- 패키지·바이너리 이름은 소문자 `vectio`, 에디션은 2024, 최소 Rust 버전은 1.88(위 의존성 조합 기준).
+- 패키지·바이너리 이름은 소문자 `vectio`, 에디션은 2024, 최소 Rust 버전은 1.89(`uuid`와 표준 라이브러리 `File::try_lock` 기준).
 - 실행 파일이므로 `Cargo.lock`을 커밋하고 `target/`은 gitignore한다.
 - `reqwest` 기본 TLS가 `aws-lc-sys`를 끌어오므로 빌드에 C 컴파일러가 필요하다.
 - 웹 UI는 `assets/index.html` 한 파일(바닐라 HTML/CSS/JS)로 유지한다. 프런트엔드 빌드 도구를 들이지 않고,
@@ -93,7 +101,7 @@ sudo tailscale serve --bg 8080
 - **HTTPS 인증서를 발급하면 서버 이름과 tailnet DNS 이름이 공개 Certificate Transparency 로그에 남는다.**
   되돌릴 수 없으므로 기기 이름에 민감한 정보가 있으면 먼저 이름을 바꾼다.
 - HTTPS는 선택 기능이다. 설정하지 않아도 HTTP로 이미지 복사를 제외한 모든 기능이 동작해야 한다.
-- 구현 시 프록시를 거친 `Host`·`Origin` 값, SSE 즉시 전달, 수 GB 업로드를 실제 환경에서 확인한다.
+- 구현 시 프록시를 거친 `Host`·`Origin` 값, SSE 즉시 전달, 1GB 업로드를 실제 환경에서 확인한다.
 
 ### CLI
 
@@ -116,7 +124,7 @@ IP가 바뀌어도 유효하고 입력하기 쉽다. 호스트명은 환경마�
   인자가 없고 `stdin`이 터미널이 아니면 읽어서 전송하고, 터미널이면 기다리지 않고 사용법 오류로 끝낸다.
   cron·systemd·ssh에서는 `stdin`이 터미널이 아닐 수 있으므로, 인자가 있으면 `stdin`을 읽지 않는다.
 - `stdin` 내용은 앞부분 시그니처로 이미지(PNG/JPEG/GIF/WebP) 여부를 판별하고, 아니면 UTF-8 텍스트로 취급한다.
-  둘 다 아니면 오류로 알린다. 빈 입력은 전송하지 않는다.
+  둘 다 아니면 오류로 알린다(`--name`을 지정하면 파일로 전송). 빈 입력은 전송하지 않는다.
 - `push` 인자는 **존재하는 파일이면 파일, 아니면 텍스트**로 처리한다. 경로 오타가 텍스트로 전송될 수 있으므로
   무엇으로 보냈는지 `stderr`에 표시한다.
 - `pull`은 파이프(`vectio pull | pbcopy`)로 쓰이므로 `stdout`에는 내용만 원본 그대로 출력한다.
@@ -147,7 +155,7 @@ IP가 바뀌어도 유효하고 입력하기 쉽다. 호스트명은 환경마�
 - **실시간 알림**: 항목이 추가·삭제되면 SSE로 접속 중인 브라우저에 알린다.
 - **만료 정리**: 백그라운드 태스크가 주기적으로 만료 항목을 삭제한다.
 
-### 예정 디렉터리 구조
+### 디렉터리 구조
 
 ```
 Vectio/
@@ -170,11 +178,11 @@ Vectio/
   `tokio::fs::read`, `Field::bytes()`, `Response::bytes()`를 쓰지 않는다.
 - **서버 수신**: `Multipart`의 `Field`는 `AsyncRead`가 아니라 `Stream`이다. `map_err(io::Error::other)` 후
   `tokio_util::io::StreamReader`로 감싸야 `tokio::io::copy`로 디스크에 바로 쓸 수 있다.
-  `copy`에 넘기기 전에 `take(최대 크기 + 1)`을 적용하고, 최대 크기를 넘으면 임시 파일을 지우고 거부한다.
+  감싸기 전의 청크 스트림에서 항목 상한 검사와 전체 용량 예약을 하고, 넘으면 임시 파일을 지우고 거부한다.
 - **CLI 송신**: `tokio::fs::File` → `ReaderStream` → `reqwest::Body::wrap_stream`.
 - **CLI 수신**: `Response::bytes_stream()`(또는 `chunk()`)으로 받아 임시 파일에 쓰고 완료 후 `rename`한다.
-- axum의 기본 요청 바디 제한은 **2MB**다. 업로드 라우트에는 `DefaultBodyLimit`를 명시적으로 조정하고,
-  대신 애플리케이션 차원의 최대 크기를 위 방식으로 강제한다.
+- axum의 기본 요청 바디 제한은 **2MB**다. 업로드 라우트에는 `DefaultBodyLimit::max`로 최대 항목 크기 + 64KB를 지정하고,
+  항목 크기는 위 방식으로 강제한다. `disable()`은 쓰지 않으며 `kind`·`name` 필드도 길이를 제한해 읽는다.
 - 업로드가 중단되거나 실패하면 임시 파일을 지운다. 비정상 종료로 남은 임시 파일은 기동 시 정리한다.
 - CLI 파일 업로드는 `reqwest::multipart::Part::stream_with_length`로 길이를 함께 보낸다.
   `stdin` 파이프는 길이를 알 수 없으므로 길이 없는 스트림으로 보낸다.
@@ -247,6 +255,9 @@ Tailscale이 네트워크 경계와 전송 암호화를 담당하지만, 그것�
 
 - **`0.0.0.0`/`::`에 바인딩하지 않는다.** `--bind`로 받은 Tailscale 인터페이스 주소에만 연다
   (`tailscale serve` 프록시와 개발·테스트용 `127.0.0.1`은 허용).
+- **접속 상대 IP도 검사한다.** 루프백과 Tailscale 대역만 허용한다. Linux에서는 Tailscale 주소에만 바인딩해도
+  다른 인터페이스로 들어온 패킷을 받을 수 있다.
+- 허브 서버의 다른 로컬 계정도 HTTP로 모든 항목에 접근할 수 있다. 개인 서버를 전제로 한다.
 - `Origin`은 스킴까지 비교한다. 허용된 호스트의 HTTP 주소와 HTTPS(`tailscale serve`) 주소만 허용한다.
 - **프록시가 붙이는 헤더(`Tailscale-User-*`, `X-Forwarded-*`)를 인증에 쓰지 않는다.** HTTP 직접 접속이나 서버의 로컬 프로세스가
   같은 헤더를 위조할 수 있다.
@@ -292,17 +303,9 @@ cargo build --release
 - 한 OS에서의 통과로 다른 OS를 검증했다고 보지 않는다. 릴리스 전 macOS, Windows, 우분투에서 각각 네이티브로
   빌드·테스트하고 `--clipboard`는 macOS와 Windows에서 실제로 확인한다.
 - 런타임 표면(서버·CLI·웹 UI)이 있는 변경은 실제 구동까지 확인한다. 스트리밍 경로를 바꿨다면
-  수 GB 파일을 전송하며 프로세스 메모리가 파일 크기에 비례해 늘지 않는지 확인한다.
+  최대 크기(기본 1GB) 파일을 전송하며 프로세스 메모리가 파일 크기에 비례해 늘지 않는지 확인한다.
 
-## 미결정 사항
+## 설계 문서
 
-구현에 착수할 때 사용자와 확정하고 이 문서와 `README.md`에 반영한다.
-
-- HTTP API 경로와 응답 형식
-- `--bind`·`--ttl`을 생략했을 때의 동작(기본값 적용 또는 오류)
-- 항목 메타데이터 저장 방식(파일 / SQLite / 메모리)과 재시작 시 보존 여부
-- 최대 파일 크기, 최대 텍스트 크기, 총 용량 상한
-- `push`의 텍스트/파일 강제 지정 옵션, 이미지가 아닌 바이너리 `stdin` 지원 여부(현재는 오류)
-- `pull --file`의 저장 위치와 같은 이름의 로컬 파일이 있을 때의 동작
-- tailnet 참여만으로 허용할지, Tailscale 사용자 식별이나 토큰 인증을 더할지
-- systemd 실행 사용자, 데이터 저장 경로, 설치 경로
+미결정 사항에 대한 결정은 [설계 문서](docs/superpowers/specs/2026-12-01-vectio-design.md)(승인됨)에 정리했다.
+이 문서와 설계 문서가 다르면 설계 문서를 따른다.

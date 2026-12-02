@@ -1,0 +1,19 @@
+# install.sh가 자리표시자를 채워 vectio.service를 만든다. 직접 수정하지 않는다.
+[Unit]
+Description=Vectio 파일·클립보드 공유 허브
+After=network-online.target tailscaled.service
+Wants=network-online.target tailscaled.service
+
+[Service]
+Type=simple
+User=@USER@
+WorkingDirectory=@ROOT@
+ExecStart=@DEPLOY_DIR@/serve.sh
+Restart=on-failure
+RestartSec=5
+# 저장 파일은 소유자만 읽고 쓴다.
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
