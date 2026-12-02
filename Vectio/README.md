@@ -124,13 +124,20 @@ systemctl status vectio
 마지막으로 **다른 기기의 브라우저에 입력할 주소**를 출력해 적어 둡니다.
 
 ```bash
+port=$( . ~/varius/Vectio/deploy/vectio.env 2>/dev/null; echo "${VECTIO_PORT:-18080}" )
+ip=$(tailscale ip -4)
 full=$(tailscale status --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')
-echo "짧은 이름: http://${full%%.*}:18080"
-echo "전체 이름: http://$full:18080"
-echo "IP 주소:   http://$(tailscale ip -4):18080"
+if curl -fs -o /dev/null "http://$ip:$port/api/v1/items"; then
+  echo "짧은 이름: http://${full%%.*}:$port"
+  echo "전체 이름: http://$full:$port"
+  echo "IP 주소:   http://$ip:$port"
+else
+  echo "Vectio가 $ip:$port 에서 응답하지 않습니다. 아래 [문제 해결]을 보세요."
+fi
 ```
 
-4)단계와 같은 방법으로 Tailscale에서 이름을 직접 읽으므로 `bash`·`zsh` 어디서 붙여넣어도 같은 결과가 나옵니다. 출력 예:
+포트는 `deploy/vectio.env`의 `VECTIO_PORT`(없으면 기본값 18080)를 읽고, 그 주소에서 Vectio가 실제로 응답할 때만 주소를 출력합니다.
+이름은 4)단계와 같은 방법으로 Tailscale에서 직접 읽으므로 `bash`·`zsh` 어디서 붙여넣어도 같은 결과가 나옵니다. 출력 예:
 
 ```text
 짧은 이름: http://ubuntu-server:18080
@@ -138,7 +145,7 @@ echo "IP 주소:   http://$(tailscale ip -4):18080"
 IP 주소:   http://100.101.102.103:18080
 ```
 
-전체 이름이 `.ts.net`으로 끝나지 않거나 짧은 이름이 비어 있으면 MagicDNS가 꺼져 있는 것입니다. 포트를 바꿨다면(`VECTIO_PORT`) `18080` 대신 그 값을 씁니다.
+전체 이름이 `.ts.net`으로 끝나지 않거나 짧은 이름이 비어 있으면 MagicDNS가 꺼져 있는 것입니다.
 두 이름은 4)단계에서 `deploy/vectio.env`에 쓴 값과 같아야 합니다. 다르면 4)단계 명령을 다시 실행하고 `sudo systemctl restart vectio`를 합니다.
 
 이것으로 서버 준비가 끝났습니다. 아래 2절에서 쓰는 주소는 여기서 출력된 **짧은 이름 주소**입니다.
@@ -184,11 +191,12 @@ cargo install --path . --locked
 
 ```bash
 RC=~/.bashrc; [ -n "$ZSH_VERSION" ] && RC=~/.zshrc
-echo "export VECTIO_URL=\"http://$(tailscale ip -4):18080\"" >> "$RC"
+port=$( . ~/varius/Vectio/deploy/vectio.env 2>/dev/null; echo "${VECTIO_PORT:-18080}" )
+echo "export VECTIO_URL=\"http://$(tailscale ip -4):$port\"" >> "$RC"
 . "$RC"
 ```
 
-> 서버가 `zsh`면 `~/.zshrc`에 등록됩니다. 포트를 바꿨다면(`VECTIO_PORT`) `18080`을 그 값으로 바꿉니다.
+> 서버가 `zsh`면 `~/.zshrc`에 등록됩니다. 포트는 `deploy/vectio.env`의 `VECTIO_PORT`(없으면 18080)를 읽습니다.
 > 서버 안에서는 이름 대신 위처럼 **Tailscale IP**를 씁니다. 서버에서 자기 이름은 `127.0.1.1`로 풀려 연결이 거부됩니다.
 
 `vectio list`가 오류 없이 끝나면 됩니다.
