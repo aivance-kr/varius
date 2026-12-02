@@ -290,13 +290,11 @@ async fn 클립보드를_열지_못하면_안내() {
     let fail = || -> OpenClipboard {
         Box::new(|| Err(CliError::Runtime("디스플레이가 없습니다".to_string())))
     };
-    for error in [
-        push_clipboard(&client, fail()).await.unwrap_err(),
-        pull_clipboard(&client, fail()).await.unwrap_err(),
-    ] {
-        // 실행 오류(코드 1)여야 한다
-        let error = message(error);
-        assert!(error.contains("파이프"), "{error}");
-        assert!(error.contains("--file"), "{error}");
-    }
+    // 실행 오류(코드 1)여야 하고, 클립보드 없이 쓸 수 있는 명령을 안내해야 한다
+    let push = message(push_clipboard(&client, fail()).await.unwrap_err());
+    assert!(push.contains("| vectio push"), "{push}");
+    assert!(push.contains("vectio push <파일>"), "{push}");
+    let pull = message(pull_clipboard(&client, fail()).await.unwrap_err());
+    assert!(pull.contains("`vectio pull`"), "{pull}");
+    assert!(pull.contains("vectio pull --file <이름>"), "{pull}");
 }
