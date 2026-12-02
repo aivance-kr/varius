@@ -39,4 +39,4 @@ Codex에서는 [`AGENTS.md`](AGENTS.md), Claude Code에서는 [`CLAUDE.md`](CLAU
 | `Iter/` | [`AGENTS.md`](Iter/AGENTS.md) | [`CLAUDE.md`](Iter/CLAUDE.md) | [`README.md`](Iter/README.md) |
 | `Pagus/` | [`AGENTS.md`](Pagus/AGENTS.md) | [`CLAUDE.md`](Pagus/CLAUDE.md) | [`README.md`](Pagus/README.md), [`SETUP.md`](Pagus/SETUP.md) |
 | `Torrefactio/` | — | [`CLAUDE.md`](Torrefactio/CLAUDE.md) | [`README.md`](Torrefactio/README.md) |
-| `Vectio/` | — | [`CLAUDE.md`](Vectio/CLAUDE.md) | [`README.md`](Vectio/README.md) |
+| `Vectio/` | — | [`CLAUDE.md`](Vectio/CLAUDE.md) | [`README.md`](Vectio/README.md), [`SETUP.md`](Vectio/SETUP.md) |
