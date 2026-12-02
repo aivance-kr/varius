@@ -13,9 +13,9 @@ Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 �
 - **파일 공유** — 파일을 메모리에 모두 올리지 않고 디스크와 네트워크 사이에서 바로 스트리밍합니다.
 - **클립보드 공유** — 텍스트와 이미지를 올리고 다른 기기에서 CLI나 웹 UI로 받습니다.
 - **웹 UI** — 설치 없이 브라우저로 업로드·다운로드하고, 새 항목은 SSE로 실시간 반영됩니다.
-- **CLI** — 터미널에서 올리고 받으며, 파이프(`stdin`) 입력을 지원합니다.
+- **CLI (선택)** — 터미널에서 올리고 받으며, 파이프(`stdin`) 입력을 지원합니다.
 - **통합 타임라인** — 텍스트, 이미지, 파일을 모아 보여주며 CLI와 웹에서 올린 항목을 한 화면에 표시합니다.
-- **크로스 플랫폼** — 우분투 서버에서 systemd로 상주하고 macOS, Windows, 우분투 서버에서 사용합니다.
+- **설치는 서버 한 대만** — 우분투 서버에서 systemd로 상주하고, 다른 기기는 브라우저로 접속합니다. CLI는 macOS, Windows, 우분투에서 선택적으로 씁니다.
 - **자동 만료** — 보관 기간이 지난 파일을 백그라운드에서 삭제합니다.
 - **단일 실행 파일** — 웹 UI까지 바이너리 하나에 포함되어 별도 정적 파일이 필요 없습니다.
 
@@ -31,19 +31,19 @@ Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 �
 
 ## 사용법
 
-전체 순서는 다음과 같습니다. **서버(우분투) → 클라이언트(Windows, Android)** 순으로 진행합니다.
+**Vectio는 우분투 서버 한 대에만 설치합니다.** 나머지 기기(Windows PC, Mac, Android 폰)는 Tailscale만 켜고
+**브라우저로 접속해서** 씁니다. 다른 기기에는 Vectio를 설치하지 않습니다.
 
 1. 모든 기기를 같은 Tailscale 계정(tailnet)에 로그인시킵니다.
 2. 우분투 서버에 Vectio를 설치하고 systemd로 상주시킵니다.
-3. Windows PC에서는 CLI(`vectio`) 또는 브라우저로, Android 폰에서는 브라우저로 접속합니다.
+3. 다른 기기에서는 브라우저로 서버 주소에 접속합니다.
 
-아래 Windows·Android 절의 `ubuntu-server`는 **서버의 MagicDNS 짧은 이름**입니다. 서버 설치 6)단계 끝에서
-출력되는 주소를 보고 실제 이름으로 바꿔 입력합니다.
+터미널 명령(`vectio push`/`pull`)은 선택 기능입니다. 필요할 때만 [CLI 사용 (선택)](#cli-사용-선택)을 보세요.
 
-### 0. 사전 준비 (모든 기기 공통)
+### 0. 사전 준비
 
 1. [Tailscale 관리 콘솔](https://login.tailscale.com/admin/dns)의 DNS 페이지에서 **MagicDNS**를 켭니다.
-2. 서버·Windows PC·Android 폰 모두에 Tailscale을 설치하고 **같은 계정으로 로그인**합니다(아래 각 절에 설치 방법이 있습니다).
+2. 서버와 사용할 기기 모두에 Tailscale을 설치하고 **같은 계정으로 로그인**합니다(서버는 아래 1)단계, 다른 기기는 2절).
 
 ### 1. 우분투 서버 설치
 
@@ -121,26 +121,7 @@ systemctl status vectio
 ```
 
 `active (running)`이 보이면 서버가 떠 있습니다. 로그는 `journalctl -u vectio -f`로 봅니다.
-서버에서 CLI를 쓰려면 바이너리를 PATH에 설치하고 주소를 등록합니다.
-
-```bash
-cargo install --path . --locked
-```
-
-```bash
-RC=~/.bashrc; [ -n "$ZSH_VERSION" ] && RC=~/.zshrc
-echo "export VECTIO_URL=\"http://$(tailscale ip -4):8080\"" >> "$RC"
-. "$RC"
-```
-
-> 서버가 `zsh`면 `~/.zshrc`에 등록됩니다. 포트를 바꿨다면(`VECTIO_PORT`) `8080`을 그 값으로 바꿉니다.
-> 서버 안에서는 `martin-server` 같은 이름 대신 위처럼 **Tailscale IP**를 씁니다. 서버에서 자기 이름은 `127.0.1.1`로 풀려 연결이 거부됩니다.
-
-```bash
-vectio list
-```
-
-오류 없이 끝나면 서버 준비가 끝났습니다. 마지막으로 **다른 기기에서 쓸 주소**를 출력해 적어 둡니다.
+마지막으로 **다른 기기의 브라우저에 입력할 주소**를 출력해 적어 둡니다.
 
 ```bash
 full=$(tailscale status --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')
@@ -160,23 +141,61 @@ IP 주소:   http://100.101.102.103:8080
 전체 이름이 `.ts.net`으로 끝나지 않거나 짧은 이름이 비어 있으면 MagicDNS가 꺼져 있는 것입니다. 포트를 바꿨다면(`VECTIO_PORT`) `8080` 대신 그 값을 씁니다.
 두 이름은 4)단계에서 `deploy/vectio.env`에 쓴 값과 같아야 합니다. 다르면 4)단계 명령을 다시 실행하고 `sudo systemctl restart vectio`를 합니다.
 
-이후 Windows·Android 절의 `http://ubuntu-server:8080`은 여기에 출력된 **짧은 이름 주소**로 바꿔 입력합니다.
+이것으로 서버 준비가 끝났습니다. 아래 2절에서 쓰는 주소는 여기서 출력된 **짧은 이름 주소**입니다.
 
-> `vectio serve`를 직접 실행하는 방법과 설정값(포트·보관 시간·저장 위치)은 아래 [서버 설정](#서버-설정-선택)을 보세요.
-> 서버에서는 `--clipboard`를 쓸 수 없습니다(디스플레이 세션이 없음). 파이프나 파일 인자를 사용하세요.
+### 2. 다른 기기에서 브라우저로 사용
 
-### 2. Windows PC
+설치할 것은 **Tailscale 앱 하나**입니다.
 
-두 가지 중 하나를 고릅니다. **브라우저만 쓸 거면 A만 하면 됩니다.**
+**Windows PC·Mac**
 
-**A. 브라우저로 사용 (설치할 것: Tailscale뿐)**
+1. <https://tailscale.com/download> 에서 Tailscale을 설치하고 같은 계정으로 로그인합니다.
+2. 브라우저(Chrome, Edge 등)에서 1절 6)단계에서 출력한 짧은 이름 주소(예: `http://ubuntu-server:8080`)에 접속합니다.
+3. 자주 쓰면 즐겨찾기에 추가합니다.
 
-1. <https://tailscale.com/download> 에서 Windows용 Tailscale을 설치하고 같은 계정으로 로그인합니다.
-2. 브라우저에서 `http://ubuntu-server:8080`에 접속합니다.
+**Android 폰**
 
-**B. CLI(`vectio`) 사용**
+1. Play 스토어에서 **Tailscale**을 설치하고 같은 계정으로 로그인합니다. VPN 연결 허용 창이 뜨면 허용하고, 앱에서 Tailscale을 **켭니다**(연결됨 상태).
+2. Chrome에서 같은 주소에 접속합니다.
+3. 홈 화면에 두고 쓰려면 Chrome 메뉴(⋮) → **홈 화면에 추가**를 선택합니다.
 
-A를 먼저 하고, 아래를 PowerShell에서 진행합니다. Windows 빌드는 아직 실제 환경에서 확인하지 못했습니다([검증 현황](#검증-현황)).
+이름 주소가 열리지 않으면 6)단계에서 출력한 **IP 주소**(`http://100.x.y.z:8080`)로 접속합니다.
+
+**쓰는 법**
+
+- **텍스트 올리기**: 입력창에 붙여넣고 전송합니다.
+- **이미지 올리기**: 캡처한 이미지를 페이지에 붙여넣습니다(PC에서 `Ctrl+V`).
+- **파일 올리기**: PC는 화면 아무 곳에나 끌어다 놓고, 폰은 **파일 선택** 버튼으로 고릅니다.
+- **받기**: 다른 기기에서 올린 항목은 새로고침 없이 바로 타임라인에 나타납니다. 텍스트는 복사 버튼, 파일·이미지는 항목을 눌러 내려받습니다.
+- **이미지 복사**는 HTTP 주소에서 안 됩니다. 이미지를 내려받거나 우클릭(길게 누르기) → **이미지 복사**를 쓰고, 버튼 한 번으로 복사하려면 [HTTPS 추가](#https-추가-선택)를 구성합니다.
+
+### CLI 사용 (선택)
+
+브라우저만 쓸 거면 이 절은 건너뜁니다. 터미널에서 파이프로 로그를 보내거나, 스크립트로 자동 전송하거나,
+HTTP 주소에서 이미지를 OS 클립보드로 바로 받고 싶을 때만 씁니다.
+
+**서버에서 쓰기**
+
+서버에는 이미 빌드한 소스가 있으므로 `~/varius/Vectio`에서 PATH에 설치하고 주소를 등록합니다.
+
+```bash
+cargo install --path . --locked
+```
+
+```bash
+RC=~/.bashrc; [ -n "$ZSH_VERSION" ] && RC=~/.zshrc
+echo "export VECTIO_URL=\"http://$(tailscale ip -4):8080\"" >> "$RC"
+. "$RC"
+```
+
+> 서버가 `zsh`면 `~/.zshrc`에 등록됩니다. 포트를 바꿨다면(`VECTIO_PORT`) `8080`을 그 값으로 바꿉니다.
+> 서버 안에서는 이름 대신 위처럼 **Tailscale IP**를 씁니다. 서버에서 자기 이름은 `127.0.1.1`로 풀려 연결이 거부됩니다.
+
+`vectio list`가 오류 없이 끝나면 됩니다.
+
+**Windows PC에서 쓰기**
+
+Tailscale이 켜진 상태에서 아래를 PowerShell에서 진행합니다. Windows 빌드는 아직 실제 환경에서 확인하지 못했습니다([검증 현황](#검증-현황)).
 
 1. [Git for Windows](https://git-scm.com/download/win)를 설치합니다.
 2. [rustup-init.exe](https://rustup.rs)를 실행합니다. Visual Studio Build Tools 설치를 안내하면 **"C++를 사용한 데스크톱 개발"** 워크로드를 선택해 설치하고, 이후 기본값(`1`)으로 진행합니다.
@@ -219,21 +238,7 @@ A를 먼저 하고, 아래를 PowerShell에서 진행합니다. Windows 빌드�
 > PowerShell 5.1의 `|` 파이프는 바이너리를 보존하지 못하고 한글이 깨질 수 있습니다.
 > Windows에서는 `--clipboard`나 파일 경로 인자를 쓰세요. PowerShell 7.4 이상은 파이프가 안전합니다.
 
-### 3. Android 폰
-
-Android에는 CLI가 없고 **브라우저로만** 사용합니다.
-
-1. Play 스토어에서 **Tailscale**을 설치하고 같은 계정으로 로그인합니다. VPN 연결 허용 창이 뜨면 허용하고, 앱에서 Tailscale을 **켭니다**(연결됨 상태).
-2. Chrome에서 `http://ubuntu-server:8080`에 접속합니다.
-   - 열리지 않으면 서버의 Tailscale IP로 접속합니다. 서버에서 `tailscale ip -4`로 확인한 `http://100.x.y.z:8080`입니다.
-3. 홈 화면에 두고 쓰려면 Chrome 메뉴(⋮) → **홈 화면에 추가**를 선택합니다.
-4. 사용합니다.
-   - **텍스트 올리기**: 입력창에 붙여넣고 전송합니다.
-   - **파일 올리기**: **파일 선택** 버튼으로 고릅니다.
-   - **받기**: 타임라인의 항목을 터치합니다. 텍스트는 복사 버튼을 누르면 클립보드로 들어갑니다.
-   - **이미지 복사**는 HTTP에서 안 됩니다. HTTPS를 구성하거나(아래 [HTTPS 추가](#https-추가-선택)) 이미지를 다운로드해서 쓰세요.
-
-### 4. 사용 예 (CLI 공통)
+**명령 모음**
 
 서버·Windows·macOS 어디서든 `VECTIO_URL`이 등록되어 있으면 같습니다. 예시는 bash 기준입니다.
 
@@ -349,9 +354,10 @@ sudo tailscale serve --https=443 8080 off
 
 ## 준비물
 
-- Rust 1.89 이상과 Cargo(현재 의존성 조합이 요구하는 최소 버전), C 컴파일러
-- 서버와 각 PC에 Tailscale 설치 및 같은 tailnet 로그인, MagicDNS 활성화
-- Android 폰은 Tailscale 앱과 브라우저만 있으면 됩니다(Rust 불필요)
+- **우분투 서버**: Rust 1.89 이상과 Cargo(현재 의존성 조합이 요구하는 최소 버전), C 컴파일러, Tailscale
+- **다른 기기(Windows·Mac·Android)**: Tailscale 앱과 브라우저만 있으면 됩니다(Rust 불필요)
+- 모든 기기가 같은 tailnet에 로그인되어 있고 MagicDNS가 켜져 있어야 합니다
+- CLI를 쓰는 기기만 Rust가 추가로 필요합니다([CLI 사용 (선택)](#cli-사용-선택))
 
 설치 절차는 위 [사용법](#사용법)에 단계별로 있습니다.
 
