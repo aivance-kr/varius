@@ -185,7 +185,7 @@ async fn serve(args: ServeArgs) -> Result<(), CliError> {
 fn parse_bind(s: &str) -> Result<SocketAddr, String> {
     let addr = s
         .parse()
-        .map_err(|_| "IP 주소와 포트가 필요합니다 (예: 100.64.0.1:8080)".to_string())?;
+        .map_err(|_| "IP 주소와 포트가 필요합니다 (예: 100.64.0.1:18080)".to_string())?;
     validate_bind(addr)?;
     Ok(addr)
 }

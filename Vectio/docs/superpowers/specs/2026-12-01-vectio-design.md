@@ -215,10 +215,10 @@ deploy/
 - 서버의 저장소에서 `cargo build --release` 후 `deploy/install.sh`를 저장소 소유 사용자로 실행한다.
   스크립트는 절대 경로와 현재 사용자로 유닛을 만들고 `sudo systemctl enable --now <절대 경로>`를 실행한다.
   root로 실행하거나 경로에 공백·`%`가 있으면 중단한다.
-- `vectio.env`가 없어도 동작한다. 포트 8080, TTL 24h, 허용 이름은 `hostname` 값, 데이터는 `Vectio/data/`(gitignore)다.
+- `vectio.env`가 없어도 동작한다. 포트 18080, TTL 24h, 허용 이름은 `hostname` 값, 데이터는 `Vectio/data/`(gitignore)다.
   `serve.sh`가 직접 환경 파일을 읽으므로 수동 실행과 systemd 실행 결과가 같다.
 - 갱신은 `git pull`, `cargo build --release`, `sudo systemctl restart vectio` 순으로 한다.
-- HTTPS는 `vectio.env`에서 루프백 바인딩과 전체 MagicDNS 이름을 추가하고 `sudo tailscale serve --bg 8080`을 실행한다.
+- HTTPS는 `vectio.env`에서 루프백 바인딩과 전체 MagicDNS 이름을 추가하고 `sudo tailscale serve --bg 18080`을 실행한다.
 - 유닛은 `tailscaled.service` 이후 시작하고 `Restart=on-failure`, `RestartSec=5`, `UMask=0077`, `NoNewPrivileges=true`를 둔다.
 
 ## 10. 추가 의존성
