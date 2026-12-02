@@ -238,7 +238,18 @@ async fn 공백_든_이름은_따옴표_없이도_받는다() {
         env.pull(&["--file", "Tab", "1", "widget.png", "--force"])
             .await,
     );
-    assert_eq!(env.read("Tab 1 widget.png"), PNG);
+    // 저장 이름은 공백이 밑줄이 된다
+    assert_eq!(env.read("Tab_1_widget.png"), PNG);
+}
+
+#[tokio::test]
+async fn 공백이_있는_이름은_밑줄로_저장() {
+    let env = Env::start().await;
+    env.file("Tab 1 widget.png", PNG).await;
+    let stderr = saved(env.pull(&["--file", "Tab 1 widget.png"]).await);
+    assert!(stderr.contains("Tab_1_widget.png"), "{stderr}");
+    assert_eq!(env.names(), ["Tab_1_widget.png"]);
+    assert_eq!(env.read("Tab_1_widget.png"), PNG);
 }
 
 #[tokio::test]

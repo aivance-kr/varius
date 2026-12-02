@@ -32,7 +32,7 @@ pub fn text_name(id: &str) -> String {
     format!("text-{}.txt", id_suffix(id))
 }
 
-/// 서버가 준 이름을 로컬에 저장할 수 있는 파일명으로 바꾼다. 남는 이름이 없으면 `file`이다.
+/// 서버가 준 이름을 로컬에 저장할 수 있는 파일명으로 바꾼다. 공백은 밑줄이 되고, 남는 이름이 없으면 `file`이다.
 pub fn local_name(name: &str, windows: bool) -> String {
     let mut name = strip(name).replace(is_bidi_control, "");
     if windows {
@@ -47,6 +47,8 @@ pub fn local_name(name: &str, windows: bool) -> String {
             trim_windows_end(&mut name);
         }
     }
+    // 셸에서 따옴표 없이 바로 쓸 수 있게 공백을 밑줄로 바꾼다(바이트 길이는 늘지 않는다)
+    name = name.replace(char::is_whitespace, "_");
     if is_empty_name(&name) {
         return "file".to_string();
     }
@@ -195,24 +197,29 @@ mod tests {
 
     #[test]
     fn 로컬_이름_예약어() {
-        for name in [
-            "con",
-            "PRN",
-            "aux",
-            "Nul",
-            "COM9",
-            "lpt1",
-            "NUL.tar.gz",
-            "CON .txt",
-        ] {
+        for name in ["con", "PRN", "aux", "Nul", "COM9", "lpt1", "NUL.tar.gz"] {
             assert_eq!(local_name(name, true), format!("_{name}"));
             assert_eq!(local_name(name, false), name);
         }
+        // 점 앞에 공백이 있어도 예약어다(공백은 밑줄이 된다)
+        assert_eq!(local_name("CON .txt", true), "_CON_.txt");
+        assert_eq!(local_name("CON .txt", false), "CON_.txt");
         for name in ["COM0", "COM10", "CONSOLE", "a.CON", "LPT"] {
             assert_eq!(local_name(name, true), name);
         }
         // 끝의 점·공백을 떼면 예약어가 되는 이름
         assert_eq!(local_name("CON. ", true), "_CON");
+    }
+
+    #[test]
+    fn 로컬_이름은_공백을_밑줄로_바꾼다() {
+        // 셸에서 따옴표 없이 바로 쓸 수 있어야 한다
+        for windows in [true, false] {
+            assert_eq!(local_name("Tab 1 widget.png", windows), "Tab_1_widget.png");
+            assert_eq!(local_name("a\u{3000}b\u{a0}c.txt", windows), "a_b_c.txt");
+        }
+        // Windows는 끝의 공백을 먼저 떼고 바꾼다
+        assert_eq!(local_name("a b. ", true), "a_b");
     }
 
     #[test]
@@ -292,7 +299,11 @@ mod tests {
         // 범위 바로 밖과 결합 이모지(U+200D)는 그대로 둔다
         for keep in ["👨\u{200d}👩\u{200d}👧.png", "a\u{202f}b", "a\u{2065}b"] {
             assert_eq!(display_safe(keep), keep);
-            assert_eq!(local_name(keep, true), keep);
+            // U+202F는 공백 문자라 밑줄이 된다
+            assert_eq!(
+                local_name(keep, true),
+                keep.replace(char::is_whitespace, "_")
+            );
         }
     }
 }
