@@ -128,9 +128,13 @@ cargo install --path . --locked
 ```
 
 ```bash
-echo "export VECTIO_URL=\"http://$(tailscale ip -4):8080\"" >> ~/.bashrc
-. ~/.bashrc
+RC=~/.bashrc; [ -n "$ZSH_VERSION" ] && RC=~/.zshrc
+echo "export VECTIO_URL=\"http://$(tailscale ip -4):8080\"" >> "$RC"
+. "$RC"
 ```
+
+> 서버가 `zsh`면 `~/.zshrc`에 등록됩니다. 포트를 바꿨다면(`VECTIO_PORT`) `8080`을 그 값으로 바꿉니다.
+> 서버 안에서는 `martin-server` 같은 이름 대신 위처럼 **Tailscale IP**를 씁니다. 서버에서 자기 이름은 `127.0.1.1`로 풀려 연결이 거부됩니다.
 
 ```bash
 vectio list
@@ -139,11 +143,22 @@ vectio list
 오류 없이 끝나면 서버 준비가 끝났습니다. 마지막으로 **다른 기기에서 쓸 주소**를 출력해 적어 둡니다.
 
 ```bash
-. deploy/vectio.env
-set -- $VECTIO_ALLOW_HOSTS
-echo "짧은 이름: http://$1:8080"
-echo "전체 이름: http://$2:8080"
+full=$(tailscale status --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')
+echo "짧은 이름: http://${full%%.*}:8080"
+echo "전체 이름: http://$full:8080"
+echo "IP 주소:   http://$(tailscale ip -4):8080"
 ```
+
+4)단계와 같은 방법으로 Tailscale에서 이름을 직접 읽으므로 `bash`·`zsh` 어디서 붙여넣어도 같은 결과가 나옵니다. 출력 예:
+
+```text
+짧은 이름: http://ubuntu-server:8080
+전체 이름: http://ubuntu-server.tail1234.ts.net:8080
+IP 주소:   http://100.101.102.103:8080
+```
+
+전체 이름이 `.ts.net`으로 끝나지 않거나 짧은 이름이 비어 있으면 MagicDNS가 꺼져 있는 것입니다. 포트를 바꿨다면(`VECTIO_PORT`) `8080` 대신 그 값을 씁니다.
+두 이름은 4)단계에서 `deploy/vectio.env`에 쓴 값과 같아야 합니다. 다르면 4)단계 명령을 다시 실행하고 `sudo systemctl restart vectio`를 합니다.
 
 이후 Windows·Android 절의 `http://ubuntu-server:8080`은 여기에 출력된 **짧은 이름 주소**로 바꿔 입력합니다.
 
@@ -311,6 +326,7 @@ sudo tailscale serve --https=443 8080 off
 | 이름으로는 안 되고 `http://100.x.y.z:8080`은 됨 | MagicDNS 꺼짐, 또는 Android의 Private DNS 설정 영향. 관리 콘솔에서 MagicDNS를 확인 |
 | 이름으로 접속했는데 거부됨 | 접속에 쓴 이름이 `deploy/vectio.env`의 `VECTIO_ALLOW_HOSTS`에 없음. 짧은 이름과 전체 이름(`….ts.net`)은 별개라 둘 다 적고 `sudo systemctl restart vectio` |
 | 서비스가 계속 재시작됨 | `journalctl -u vectio -n 50`. `tailscale ip -4` 실패(Tailscale 로그아웃 상태 등)가 흔한 원인 |
+| `vectio list` 등이 `허브가 예상하지 못한 응답을 보냈습니다 (404 Not Found)` | 8080을 다른 프로그램이 이미 쓰는 경우. 서버에서 `journalctl -u vectio -n 20`에 `Address already in use`가 보이고 `curl -i http://127.0.0.1:8080/api/v1/items`가 Vectio 형식(`{"error":{...}}`)이 아닌 응답을 줌. `deploy/vectio.env`의 `VECTIO_PORT`를 안 쓰는 포트(예: 18080)로 바꾸고 `sudo systemctl restart vectio`, 클라이언트 `VECTIO_URL`의 포트도 같이 변경 |
 | 서버에서 `ufw`를 쓰는데 접속이 안 됨 | `sudo ufw allow in on tailscale0 to any port 8080 proto tcp` |
 
 ## 기술 스택
