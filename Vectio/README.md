@@ -143,9 +143,22 @@ vectio list
 오류 없이 끝나면 서버 준비가 끝났습니다. 마지막으로 **다른 기기에서 쓸 주소**를 출력해 적어 둡니다.
 
 ```bash
-. deploy/vectio.env
-echo "$VECTIO_ALLOW_HOSTS" | awk -v p="${VECTIO_PORT:-8080}" '{ print "짧은 이름: http://" $1 ":" p; print "전체 이름: http://" $2 ":" p }'
+full=$(tailscale status --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')
+echo "짧은 이름: http://${full%%.*}:8080"
+echo "전체 이름: http://$full:8080"
+echo "IP 주소:   http://$(tailscale ip -4):8080"
 ```
+
+4)단계와 같은 방법으로 Tailscale에서 이름을 직접 읽으므로 `bash`·`zsh` 어디서 붙여넣어도 같은 결과가 나옵니다. 출력 예:
+
+```text
+짧은 이름: http://ubuntu-server:8080
+전체 이름: http://ubuntu-server.tail1234.ts.net:8080
+IP 주소:   http://100.101.102.103:8080
+```
+
+전체 이름이 `.ts.net`으로 끝나지 않거나 짧은 이름이 비어 있으면 MagicDNS가 꺼져 있는 것입니다. 포트를 바꿨다면(`VECTIO_PORT`) `8080` 대신 그 값을 씁니다.
+두 이름은 4)단계에서 `deploy/vectio.env`에 쓴 값과 같아야 합니다. 다르면 4)단계 명령을 다시 실행하고 `sudo systemctl restart vectio`를 합니다.
 
 이후 Windows·Android 절의 `http://ubuntu-server:8080`은 여기에 출력된 **짧은 이름 주소**로 바꿔 입력합니다.
 
