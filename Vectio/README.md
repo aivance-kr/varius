@@ -40,7 +40,48 @@ vectio serve --bind "$(tailscale ip -4):8080" --ttl 24h --allow-host ubuntu-serv
 ```
 
 `ubuntu-server`는 접속에 사용할 서버의 MagicDNS 이름입니다. 실제 환경의 이름으로 바꿔 실행합니다.
-상시 운영은 우분투 서버의 systemd 서비스로 실행하며, 유닛과 설치 절차는 구현 시 `deploy/`에 추가합니다.
+
+#### 상시 운영 (systemd)
+
+우분투 서버에서 systemd 서비스로 상시 실행합니다. 저장소를 받은 사용자(root 아님)로 `Vectio/` 디렉터리에서 실행합니다.
+저장소 경로에 공백이나 `%`가 있으면 설치되지 않습니다.
+
+```bash
+cargo build --release
+deploy/install.sh
+```
+
+`install.sh`는 현재 사용자와 저장소 절대 경로로 `deploy/vectio.service`를 만들고
+`sudo systemctl enable --now`로 등록합니다. 등록 뒤 상태는 다음으로 확인합니다.
+
+```bash
+systemctl status vectio
+journalctl -u vectio -f
+```
+
+설정 파일은 선택입니다. 없으면 포트 8080, 보관 24시간, 허용 이름 `hostname` 출력, 저장 위치 `Vectio/data/`로 동작합니다.
+바꾸려면 예시를 복사해 고친 뒤 재시작합니다.
+
+```bash
+cp deploy/vectio.env.example deploy/vectio.env
+sudo systemctl restart vectio
+```
+
+수동 실행(`deploy/serve.sh`)도 같은 설정 파일을 읽어 systemd와 똑같이 동작합니다.
+
+갱신:
+
+```bash
+git pull
+cargo build --release
+sudo systemctl restart vectio
+```
+
+삭제:
+
+```bash
+sudo systemctl disable --now vectio
+```
 
 #### HTTPS 추가 (선택)
 
@@ -51,6 +92,19 @@ vectio serve --bind "$(tailscale ip -4):8080" --ttl 24h --allow-host ubuntu-serv
 
 1. Tailscale 관리 콘솔의 DNS 페이지에서 MagicDNS와 HTTPS Certificates를 켭니다.
 2. 루프백 주소와 전체 MagicDNS 이름을 추가해 서버를 실행합니다. `<tailnet>`은 관리 콘솔 DNS 페이지에 표시된 tailnet 이름에서 `.ts.net` 앞부분입니다.
+
+   systemd로 운영한다면 `deploy/vectio.env`에 다음을 적고 재시작합니다.
+
+   ```
+   VECTIO_LOOPBACK=1
+   VECTIO_ALLOW_HOSTS="ubuntu-server ubuntu-server.<tailnet>.ts.net"
+   ```
+
+   ```bash
+   sudo systemctl restart vectio
+   ```
+
+   수동으로 실행한다면 다음 명령을 씁니다.
 
    ```
    vectio serve --bind "$(tailscale ip -4):8080" --bind 127.0.0.1:8080 --ttl 24h --allow-host ubuntu-server --allow-host ubuntu-server.<tailnet>.ts.net
