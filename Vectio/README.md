@@ -128,9 +128,13 @@ cargo install --path . --locked
 ```
 
 ```bash
-echo "export VECTIO_URL=\"http://$(tailscale ip -4):8080\"" >> ~/.bashrc
-. ~/.bashrc
+RC=~/.bashrc; [ -n "$ZSH_VERSION" ] && RC=~/.zshrc
+echo "export VECTIO_URL=\"http://$(tailscale ip -4):8080\"" >> "$RC"
+. "$RC"
 ```
+
+> 서버가 `zsh`면 `~/.zshrc`에 등록됩니다. 포트를 바꿨다면(`VECTIO_PORT`) `8080`을 그 값으로 바꿉니다.
+> 서버 안에서는 `martin-server` 같은 이름 대신 위처럼 **Tailscale IP**를 씁니다. 서버에서 자기 이름은 `127.0.1.1`로 풀려 연결이 거부됩니다.
 
 ```bash
 vectio list
