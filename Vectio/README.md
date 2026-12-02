@@ -37,8 +37,8 @@ Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 �
 2. 우분투 서버에 Vectio를 설치하고 systemd로 상주시킵니다.
 3. Windows PC에서는 CLI(`vectio`) 또는 브라우저로, Android 폰에서는 브라우저로 접속합니다.
 
-아래 예시의 `ubuntu-server`는 **서버의 MagicDNS 이름**입니다. 실제 서버 이름으로 바꿔 입력합니다
-(Tailscale 관리 콘솔 Machines 목록 또는 서버에서 `hostname` 출력으로 확인).
+아래 Windows·Android 절의 `ubuntu-server`는 **서버의 MagicDNS 짧은 이름**입니다. 서버 설치 6)단계 끝에서
+출력되는 주소를 보고 실제 이름으로 바꿔 입력합니다.
 
 ### 0. 사전 준비 (모든 기기 공통)
 
@@ -72,10 +72,10 @@ sudo apt update && sudo apt install -y build-essential git curl
 ```
 
 ```bash
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
 ```
 
-설치 중 묻는 항목은 기본값(`1`)을 선택합니다. 이어서 현재 셸에 반영하고 버전을 확인합니다(1.89 이상이어야 합니다).
+`-y`로 질문 없이 기본 설정으로 설치됩니다. 이어서 현재 셸에 반영하고 버전을 확인합니다(1.89 이상이어야 합니다).
 
 ```bash
 . "$HOME/.cargo/env"
@@ -90,25 +90,21 @@ cd ~/varius/Vectio
 cargo build --release
 ```
 
-**4) 서버 이름 확인**
+**4) 접속 허용 이름 설정 (필수)**
 
-서비스는 접속 허용 이름으로 `hostname` 출력을 씁니다. 다음 명령의 출력이 Tailscale 관리 콘솔의 이 서버 이름과 **같으면 이 단계는 끝**입니다.
+서버는 `Host` 헤더가 허용 목록에 없는 요청을 거부합니다. 기본값은 `hostname` 출력 하나뿐이라, **짧은 이름(예: `ubuntu-server`)과 전체 이름(예: `ubuntu-server.tail1234.ts.net`)을 둘 다 적어야 합니다.** 하나라도 빠지면 그 이름으로는 접속이 거부되고, 전체 이름은 HTTPS에도 필요합니다.
 
-```bash
-hostname
-```
-
-다르면 설정 파일을 만들어 이름을 지정합니다(예: 콘솔의 이름이 `ubuntu-server`일 때).
+아래 명령은 Tailscale에 등록된 이 서버의 이름을 읽어 `deploy/vectio.env`에 그대로 씁니다. 고칠 값이 없으니 한 번에 붙여넣어 실행합니다(`~/varius/Vectio`에서).
 
 ```bash
-cp deploy/vectio.env.example deploy/vectio.env
+full=$(tailscale status --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')
+short=${full%%.*}
+printf 'VECTIO_ALLOW_HOSTS="%s %s"\n' "$short" "$full" > deploy/vectio.env
+cat deploy/vectio.env
 ```
 
-`deploy/vectio.env`에서 `#VECTIO_ALLOW_HOSTS=...` 줄의 `#`을 지우고 이름을 고칩니다.
-
-```
-VECTIO_ALLOW_HOSTS="ubuntu-server"
-```
+마지막 `cat`이 `VECTIO_ALLOW_HOSTS="이름 이름.…ts.net"` 한 줄을 보여주면 정상입니다. 전체 이름이 `.ts.net`으로 끝나지 않으면 관리 콘솔에서 MagicDNS가 켜져 있는지 확인합니다.
+다른 설정(포트·보관 시간 등)은 기본값이며, 바꾸려면 [서버 설정](#서버-설정-선택)을 보세요.
 
 **5) systemd 서비스 등록**
 
@@ -132,7 +128,7 @@ cargo install --path . --locked
 ```
 
 ```bash
-echo 'export VECTIO_URL="http://ubuntu-server:8080"' >> ~/.bashrc
+echo "export VECTIO_URL=\"http://$(tailscale ip -4):8080\"" >> ~/.bashrc
 . ~/.bashrc
 ```
 
@@ -140,7 +136,16 @@ echo 'export VECTIO_URL="http://ubuntu-server:8080"' >> ~/.bashrc
 vectio list
 ```
 
-오류 없이 끝나면 서버 준비가 끝났습니다.
+오류 없이 끝나면 서버 준비가 끝났습니다. 마지막으로 **다른 기기에서 쓸 주소**를 출력해 적어 둡니다.
+
+```bash
+. deploy/vectio.env
+set -- $VECTIO_ALLOW_HOSTS
+echo "짧은 이름: http://$1:8080"
+echo "전체 이름: http://$2:8080"
+```
+
+이후 Windows·Android 절의 `http://ubuntu-server:8080`은 여기에 출력된 **짧은 이름 주소**로 바꿔 입력합니다.
 
 > `vectio serve`를 직접 실행하는 방법과 설정값(포트·보관 시간·저장 위치)은 아래 [서버 설정](#서버-설정-선택)을 보세요.
 > 서버에서는 `--clipboard`를 쓸 수 없습니다(디스플레이 세션이 없음). 파이프나 파일 인자를 사용하세요.
@@ -189,7 +194,7 @@ A를 먼저 하고, 아래를 PowerShell에서 진행합니다. Windows 빌드�
 7. 사용합니다.
 
    ```powershell
-   vectio push C:\Users\me\build.zip     # 파일 올리기
+   vectio push $HOME\Downloads\build.zip     # 파일 올리기(예시 경로. 실제 파일로 바꿔 실행)
    vectio push --clipboard               # Windows 클립보드(텍스트·이미지) 올리기
    vectio pull --clipboard               # 최신 텍스트·이미지를 Windows 클립보드로 받기
    vectio list                           # 목록 보기
@@ -240,7 +245,7 @@ Android에는 CLI가 없고 **브라우저로만** 사용합니다.
 
 ### 서버 설정 (선택)
 
-설정 파일이 없으면 포트 8080, 보관 24시간, 허용 이름 `hostname` 출력, 저장 위치 `Vectio/data/`로 동작합니다.
+설정 파일이 없으면 포트 8080, 보관 24시간, 허용 이름은 `hostname` 출력 하나(전체 이름은 거부됨), 저장 위치 `Vectio/data/`로 동작합니다.
 바꾸려면 `deploy/vectio.env`(예시: `deploy/vectio.env.example`)를 고치고 재시작합니다.
 
 ```bash
@@ -263,7 +268,7 @@ deploy/serve.sh
 옵션을 직접 주려면 바이너리를 실행합니다. `--bind`는 필수이고 Tailscale 주소와 루프백만 받습니다.
 
 ```bash
-vectio serve --bind "$(tailscale ip -4):8080" --ttl 24h --allow-host ubuntu-server
+vectio serve --bind "$(tailscale ip -4):8080" --ttl 24h --allow-host ubuntu-server --allow-host ubuntu-server.tail1234.ts.net
 ```
 
 ### HTTPS 추가 (선택)
@@ -274,11 +279,11 @@ vectio serve --bind "$(tailscale ip -4):8080" --ttl 24h --allow-host ubuntu-serv
 > 기기 이름에 민감한 정보가 있다면 먼저 이름을 바꾸세요.
 
 1. Tailscale 관리 콘솔 DNS 페이지에서 **HTTPS Certificates**를 켭니다. 같은 페이지의 tailnet 이름(`xxxx.ts.net`)을 확인합니다.
-2. 서버의 `deploy/vectio.env`에 다음을 적습니다(`<tailnet>`은 `.ts.net` 앞부분).
+2. 서버에서 `~/varius/Vectio` 디렉터리의 `deploy/vectio.env`에 루프백 수신을 추가합니다. `VECTIO_ALLOW_HOSTS`는 서버 설치 4)단계에서 이미 짧은 이름과 전체 이름을 적었으므로 그대로 둡니다.
 
-   ```
-   VECTIO_LOOPBACK=1
-   VECTIO_ALLOW_HOSTS="ubuntu-server ubuntu-server.<tailnet>.ts.net"
+   ```bash
+   echo 'VECTIO_LOOPBACK=1' >> deploy/vectio.env
+   cat deploy/vectio.env
    ```
 
 3. 서버에서 재시작하고 HTTPS 중계를 켭니다. 재부팅 후에도 유지됩니다.
@@ -288,7 +293,7 @@ vectio serve --bind "$(tailscale ip -4):8080" --ttl 24h --allow-host ubuntu-serv
    sudo tailscale serve --bg 8080
    ```
 
-4. 브라우저에서 `https://ubuntu-server.<tailnet>.ts.net`으로 접속합니다. **짧은 이름으로는 HTTPS가 되지 않습니다.**
+4. 브라우저에서 서버 설치 6)단계에서 출력한 **전체 이름** 주소(`http://`를 `https://`로 바꾸고 `:8080`을 뺀 것, 예: `https://ubuntu-server.tail1234.ts.net`)로 접속합니다. **짧은 이름으로는 HTTPS가 되지 않습니다.**
    기존 HTTP 주소도 계속 쓸 수 있습니다.
 
 끄려면 다음을 실행합니다.
@@ -304,7 +309,7 @@ sudo tailscale serve --https=443 8080 off
 | `허브 주소가 없습니다` | `VECTIO_URL` 미설정. 설정 후 **새 셸·새 PowerShell 창**에서 실행 |
 | 브라우저·CLI 접속이 안 됨 | 기기의 Tailscale이 켜져 있는지, 서버에서 `systemctl status vectio`가 `active (running)`인지 확인 |
 | 이름으로는 안 되고 `http://100.x.y.z:8080`은 됨 | MagicDNS 꺼짐, 또는 Android의 Private DNS 설정 영향. 관리 콘솔에서 MagicDNS를 확인 |
-| 이름으로 접속했는데 거부됨 | 접속에 쓴 이름이 `VECTIO_ALLOW_HOSTS`에 없음. 짧은 이름과 전체 이름은 별개라 둘 다 적고 재시작 |
+| 이름으로 접속했는데 거부됨 | 접속에 쓴 이름이 `deploy/vectio.env`의 `VECTIO_ALLOW_HOSTS`에 없음. 짧은 이름과 전체 이름(`….ts.net`)은 별개라 둘 다 적고 `sudo systemctl restart vectio` |
 | 서비스가 계속 재시작됨 | `journalctl -u vectio -n 50`. `tailscale ip -4` 실패(Tailscale 로그아웃 상태 등)가 흔한 원인 |
 | 서버에서 `ufw`를 쓰는데 접속이 안 됨 | `sudo ufw allow in on tailscale0 to any port 8080 proto tcp` |
 
