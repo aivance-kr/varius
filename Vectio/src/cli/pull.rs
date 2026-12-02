@@ -24,9 +24,10 @@ use crate::{
 
 #[derive(Debug, Args)]
 pub struct PullArgs {
-    /// 이 이름의 최신 파일이나 이미지를 저장한다. 생략하면 최신 텍스트를 출력한다
-    #[arg(long, value_name = "이름")]
-    file: Option<String>,
+    /// 이 이름의 최신 파일이나 이미지를 저장한다. 생략하면 최신 텍스트를 출력한다.
+    /// 공백 든 이름은 따옴표 없이 적어도 단어를 공백 하나로 이어 찾는다
+    #[arg(long, value_name = "이름", num_args = 1..)]
+    file: Option<Vec<String>>,
     /// 저장할 경로. 기존 디렉터리면 그 안에 저장한다
     #[arg(long, value_name = "경로", requires = "file")]
     output: Option<PathBuf>,
@@ -44,7 +45,7 @@ pub async fn run(args: PullArgs, client: &Client) -> Result<(), CliError> {
         return clipboard::pull_clipboard(client, clipboard::system()).await;
     }
     match args.file {
-        Some(name) => pull_file(&name, args.output, args.force, client).await,
+        Some(words) => pull_file(&words.join(" "), args.output, args.force, client).await,
         None => pull_text(client).await,
     }
 }
