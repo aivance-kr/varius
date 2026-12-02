@@ -259,6 +259,9 @@ Vectio/
 - `After=network-online.target tailscaled.service`와 `Wants=network-online.target tailscaled.service`를 지정한다.
   부팅 직후에는 Tailscale IP가 아직 없을 수 있으므로 `Restart=on-failure`, `RestartSec=5`로 재시도한다.
 - root가 아닌 전용 또는 일반 사용자로 실행한다. `serve`는 `SIGTERM`에 정상 종료하고 로그는 표준 출력으로 남긴다(journald 수집).
+- 유닛은 `ProtectSystem=strict` 등으로 격리하고 데이터 디렉터리만 `ReadWritePaths=`로 연다. `install.sh`가 `vectio.env`의
+  `VECTIO_DATA_DIR`로 이 값을 채우고 디렉터리를 미리 만든다. `RestrictAddressFamilies`에서 `AF_UNIX`를 빼지 않는다
+  (`tailscale ip -4`가 tailscaled 소켓을 쓴다).
 
 ### Rust 코드 스타일
 
@@ -289,6 +292,8 @@ Tailscale이 네트워크 경계와 전송 암호화를 담당하지만, 그것�
 - 웹 UI는 파일명·클립보드 텍스트를 `textContent`로 출력한다. `innerHTML`에 넣지 않는다.
 - tailnet 안의 브라우저를 경유하는 공격(CSRF, DNS 리바인딩)에 대비해 `Host`와 상태 변경 요청의 `Origin`을 검증하고,
   CORS를 전체 허용하지 않는다. `Host`는 바인딩한 주소와 `--allow-host` 목록만 허용한다.
+  `Origin` 없는 상태 변경 요청은 `Sec-Fetch-Site`가 있으면 `same-origin`·`none`만 허용한다.
+- 오래 유지되는 연결(SSE)은 동시 구독 수 상한(`MAX_SUBSCRIBERS`)을 둔다.
 - 최대 파일 크기와 총 저장 용량 상한을 둔다.
 - **클립보드에는 비밀번호·토큰이 들어올 수 있다.** 클립보드·파일 내용을 로그에 남기지 않는다.
 - 비밀값은 저장소 안의 gitignore된 `.env`로 관리하고 `.env.example`을 함께 둔다.

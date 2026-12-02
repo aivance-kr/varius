@@ -5,25 +5,39 @@ use std::{pin::Pin, time::Duration};
 use axum::{
     Error,
     extract::State,
+    http::StatusCode,
     response::{
         Sse,
         sse::{self, KeepAlive},
     },
 };
-use futures_util::{Stream, stream};
+use futures_util::{Stream, StreamExt, stream};
 use serde_json::json;
 use tokio::sync::broadcast::{Receiver, error::RecvError};
 
-use super::{AppState, closed, store::Event};
+use super::{AppState, closed, error::ApiError, store::Event};
 
 const KEEP_ALIVE: Duration = Duration::from_secs(15);
 
 /// `GET /api/v1/events`. 종료가 시작되면 스트림을 끝낸다.
+/// 구독 자리가 없으면 503으로 거부한다.
 pub(super) async fn events(
     State(state): State<AppState>,
-) -> Sse<impl Stream<Item = Result<sse::Event, Error>>> {
+) -> Result<Sse<impl Stream<Item = Result<sse::Event, Error>>>, ApiError> {
+    let Ok(permit) = state.subscribers.try_acquire_owned() else {
+        return Err(ApiError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "TOO_MANY_SUBSCRIBERS",
+            "동시 구독 수가 상한에 도달했습니다",
+        ));
+    };
     let changes = changes(state.store.subscribe(), closed(state.closing));
-    Sse::new(changes).keep_alive(KeepAlive::new().interval(KEEP_ALIVE))
+    // 스트림이 버려질 때 자리를 돌려주도록 허가를 스트림에 묶는다
+    let changes = changes.map(move |event| {
+        let _held = &permit;
+        event
+    });
+    Ok(Sse::new(changes).keep_alive(KeepAlive::new().interval(KEEP_ALIVE)))
 }
 
 /// 저장소 알림을 SSE 이벤트로 바꾼다. 밀려서 놓친 알림이 있으면 `resync`를 보낸다.
