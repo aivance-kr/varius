@@ -6,6 +6,7 @@ pub mod download;
 mod list;
 mod pull;
 mod push;
+mod share;
 
 use std::{
     fmt,
@@ -87,6 +88,8 @@ enum Command {
     Pull(pull::PullArgs),
     /// 항목 목록을 최신순으로 출력한다
     List(list::ListArgs),
+    /// 파일을 화면 없이 올리고 OS 알림으로 알린다 (`vectio <파일>`도 같다)
+    Share(share::ShareArgs),
 }
 
 #[derive(Debug, Args)]
@@ -133,7 +136,15 @@ impl From<ServeArgs> for ServerConfig {
 
 /// 명령행을 해석해 실행하고 종료 코드를 돌려준다.
 pub async fn run() -> ExitCode {
-    let cli = match Cli::try_parse() {
+    // 셸이 파일 경로만 넘겨 실행한 경우(`vectio <파일>`)는 `share`로 처리한다
+    let raw: Vec<_> = std::env::args_os().skip(1).collect();
+    let parsed = match share::from_bare_paths(&raw) {
+        Some(args) => Ok(Cli {
+            command: Command::Share(args),
+        }),
+        None => Cli::try_parse(),
+    };
+    let cli = match parsed {
         Ok(cli) => cli,
         Err(e) => {
             // 도움말·버전은 오류가 아니며 stdout에 출력된다
@@ -159,6 +170,7 @@ pub async fn run() -> ExitCode {
             Ok(client) => list::run(args, &client).await,
             Err(e) => Err(e),
         },
+        Command::Share(args) => share::run(args).await,
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

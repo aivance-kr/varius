@@ -117,7 +117,7 @@ pub(super) async fn push_text(text: String, client: &Client) -> Result<Item, Cli
     client.upload("text", None, text.into(), Some(len)).await
 }
 
-async fn push_file(path: &Path, client: &Client) -> Result<Item, CliError> {
+pub(super) async fn push_file(path: &Path, client: &Client) -> Result<Item, CliError> {
     let failed = |e: io::Error| {
         let path = display_safe(&path.to_string_lossy());
         CliError::Runtime(format!("파일을 열지 못했습니다: {path}: {e}"))
