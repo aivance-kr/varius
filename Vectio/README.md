@@ -41,8 +41,8 @@ Tailscale만 켜고 브라우저로 접속합니다.
 |---|---|
 | 우분투 서버에 설치하고 systemd로 상주 | [1. 우분투 서버 설치](SETUP.md#1-우분투-서버-설치) |
 | PC·폰 브라우저로 접속 | [2. 다른 기기에서 브라우저로 접속](SETUP.md#2-다른-기기에서-브라우저로-접속) |
-| 터미널에서 `vectio` 명령 쓰기 | [3. CLI 설치 (선택)](SETUP.md#3-cli-설치-선택) |
-| Mac·Windows 데스크톱 앱 쓰기 | [5. 데스크톱 앱 설치 (선택)](SETUP.md#5-데스크톱-앱-설치-선택) |
+| Mac·Windows에서 앱·`vectio` 명령·우클릭 공유 쓰기(한 번에 설치) | [3. Mac·Windows 앱 설치 (선택)](SETUP.md#3-macwindows-앱-설치-선택) |
+| 서버 등에서 `vectio` 명령만 쓰기 | [4. CLI만 설치 (선택)](SETUP.md#4-cli만-설치-선택) |
 | 포트·보관 시간·허용 이름 바꾸기, 갱신·삭제 | [서버 설정 (선택)](SETUP.md#서버-설정-선택) |
 | 웹 UI에서 이미지 원클릭 복사 | [HTTPS 추가 (선택)](SETUP.md#https-추가-선택) |
 | 접속이 안 될 때 | [문제 해결](SETUP.md#문제-해결) |
@@ -59,8 +59,9 @@ Tailscale만 켜고 브라우저로 접속합니다.
 
 ### 데스크톱 앱 (macOS·Windows)
 
-설치는 [5. 데스크톱 앱 설치 (선택)](SETUP.md#5-데스크톱-앱-설치-선택)를 보세요. 처음 실행하면 허브 주소(`VECTIO_URL`과 같은 값)를 묻고,
-그다음부터는 허브의 웹 UI가 앱 창에 열립니다. 웹 UI 사용법은 위와 같고 아래가 더해집니다.
+설치는 [3. Mac·Windows 앱 설치 (선택)](SETUP.md#3-macwindows-앱-설치-선택)를 보세요. 명령 하나로 앱과 함께 CLI(`vectio`)와
+우클릭 공유(Windows 보내기, macOS 빠른 동작)가 설치됩니다. 처음 실행하면 허브 주소(`VECTIO_URL`과 같은 값)를 묻고,
+그다음부터는 허브의 웹 UI가 앱 창에 열립니다. 이 주소는 CLI와 우클릭 공유도 씁니다. 웹 UI 사용법은 위와 같고 아래가 더해집니다.
 
 - **창 닫기(X)** 는 종료가 아니라 트레이(Windows 작업 표시줄 오른쪽 아래, macOS 메뉴 막대)로 숨기기입니다.
 - **트레이 메뉴**: **열기**, **클립보드 즉시 전송**(OS 클립보드의 이미지를 우선, 없으면 텍스트), **허브 주소 변경**, **종료**.
@@ -69,12 +70,13 @@ Tailscale만 켜고 브라우저로 접속합니다.
   나오고 텍스트 내용은 나오지 않습니다. 앱에서 올린 항목은 알리지 않습니다.
 - **이미지 복사** 버튼이 HTTP 주소에서도 나타나며, 누르면 OS 클립보드에 바로 들어갑니다(PNG가 아닌 이미지는 PNG로 바꿔 넣습니다).
 - 허브가 꺼져 있거나 주소가 바뀌어 빈 화면이 뜨면 트레이 메뉴의 **허브 주소 변경**으로 다시 입력합니다.
-- **`vectio-app.exe --share <파일>`** 로 실행하면 창 없이 올리고 OS 알림만 띄운 뒤 끝납니다. 허브 주소는 앱 설정을 우선하고, 설정 파일이 없을 때만 `VECTIO_URL`을 씁니다. 경로만 넘기면 올리지 않습니다. 탐색기 보내기 연결은 [SETUP.md](SETUP.md#4-우클릭으로-파일-공유-선택)를 보세요.
+- **`vectio-app.exe --share <파일>`** 로 실행하면 창 없이 올리고 OS 알림만 띄운 뒤 끝납니다. 허브 주소는 앱 설정을 우선하고, 설정 파일이 없을 때만 `VECTIO_URL`을 씁니다. 경로만 넘기면 올리지 않습니다. 우클릭 **Vectio로 공유**가 이 방식으로 앱을 실행합니다.
 
 ### CLI 명령
 
-CLI는 선택 기능입니다. 설치와 `VECTIO_URL` 등록은 [3. CLI 설치 (선택)](SETUP.md#3-cli-설치-선택)를 보세요.
-서버·Windows·macOS 어디서든 `VECTIO_URL`이 등록되어 있으면 같습니다. 예시는 bash 기준입니다.
+CLI는 선택 기능입니다. Mac·Windows는 [앱 설치](SETUP.md#3-macwindows-앱-설치-선택)에 함께 들어 있고, 서버 등 앱 없는 기기는
+[4. CLI만 설치 (선택)](SETUP.md#4-cli만-설치-선택)를 보세요. 허브 주소는 `VECTIO_URL`을 우선하고, 없으면 데스크톱 앱에 저장한 주소를 씁니다.
+예시는 bash 기준입니다.
 
 | 하고 싶은 일 | 명령 |
 |---|---|
@@ -95,7 +97,7 @@ CLI는 선택 기능입니다. 설치와 `VECTIO_URL` 등록은 [3. CLI 설치 (
   강제로 지정하려면 `--file <경로>` 또는 `--text <값>`을 씁니다.
 - `pull --file`은 공백 든 이름(`Tab 1 widget.png`)을 따옴표 없이 적어도 받습니다. 공백이 두 칸 이상 이어진 이름만 따옴표로 감쌉니다.
   저장할 때는 공백을 `_`로 바꿔 바로 쓸 수 있게 합니다(`Tab_1_widget.png`).
-- `share`(경로만 넘겨도 같음)는 출력 없이 올리고 OS 알림으로 결과를 알립니다. 탐색기 보내기·Finder 빠른 동작 연결은 [SETUP.md](SETUP.md#4-우클릭으로-파일-공유-선택)를 보세요.
+- `share`(경로만 넘겨도 같음)는 출력 없이 올리고 OS 알림으로 결과를 알립니다. 앱을 설치하면 우클릭 메뉴가 함께 등록되고, 앱 없이 연결하려면 [SETUP.md](SETUP.md#앱-없이-우클릭-공유-연결)를 보세요.
 - `--clipboard`는 macOS·Windows에서 지원하고, 디스플레이가 없는 우분투 서버에서는 지원하지 않습니다.
 
 > API 키나 비밀번호를 명령 인자로 넘기면 셸 기록과 프로세스 목록에 남습니다.
@@ -136,7 +138,7 @@ CLI는 선택 기능입니다. 설치와 `VECTIO_URL` 등록은 [3. CLI 설치 (
 
 ## 검증 현황
 
-2026-12-02 기준.
+2026-12-03 기준.
 
 ### 확인함
 
@@ -147,13 +149,19 @@ CLI는 선택 기능입니다. 설치와 `VECTIO_URL` 등록은 [3. CLI 설치 (
 - Docker `rust:1.89`(Linux, 최소 Rust 버전): `cargo test`와 `cargo build --release` 통과.
   디스플레이가 없는 컨테이너에서 `push --clipboard`는 `OS 클립보드를 열 수 없습니다` 안내와 함께 종료 코드 1로 끝납니다.
   - `vectio-cli/tests/deploy.rs`는 `install.sh`가 root 실행을 거부하므로 컨테이너에서 root가 아닌 사용자로 실행해야 통과합니다.
+- 통합 설치(2026-12-03, macOS arm64): `cargo tauri build --config tauri.bundle.conf.json`으로 만든 `Vectio.app`에 CLI(`Contents/MacOS/vectio`)가
+  들어가고, 가짜 `HOME`에서 번들 CLI가 `VECTIO_URL` 없이 앱 설정의 허브 주소로 `push`·`list`, 앱 `--share` 업로드, 앱 실행 시
+  `~/.local/bin/vectio` 링크·`~/.zprofile` PATH·빠른 동작 생성까지 확인했습니다.
+- Windows 데스크톱 앱 설치 파일로 설치·실행(2026-12-03, 사용자 확인. 통합 설치 이전 버전).
 
 ### 미확인 (실제 환경 필요)
 
 아래는 확인하지 못했습니다. 사용 중 문제가 생기면 이 목록을 먼저 의심하세요.
 
-- Windows 빌드와 클립보드(`--clipboard`), `deploy/windows-sendto.ps1`·토스트 알림, macOS 빠른 동작·알림 표시
-- 데스크톱 앱(`vectio-app`): Windows 빌드 전체. macOS에서는 `cargo tauri build`로 만든 앱의 첫 실행 주소 입력, 허브 페이지 표시,
+- Windows 클립보드(`--clipboard`), `deploy/windows-sendto.ps1`·토스트 알림, macOS 빠른 동작·알림 표시
+- 통합 설치의 Windows 쪽 전체: `deploy/build-desktop.ps1`, NSIS 훅(`vectio-app/windows/hooks.nsh`)과 `integrate.ps1`의 PATH·보내기 등록과 제거.
+  macOS `deploy/build-desktop.sh`의 `/Applications` 교체와 Finder 메뉴 노출은 직접 실행하지 않았습니다
+- 데스크톱 앱(`vectio-app`): macOS에서는 `cargo tauri build`로 만든 앱의 첫 실행 주소 입력, 허브 페이지 표시,
   실시간 연결(SSE)까지 확인했고 트레이 메뉴, `Option+V` 토글, 새 항목 알림, 이미지 복사 버튼은 실제로 눌러 보지 않았습니다.
   이미지 복사 버튼은 허브 서버를 이 버전으로 갱신해야 나타납니다(앱 창은 서버가 서빙하는 웹 UI를 씁니다)
 - 우분투 서버 systemd 서비스의 재부팅 후 자동 시작
