@@ -251,6 +251,17 @@ deploy/
 
 Windows·우분투 실기, 서버 systemd, HTTPS는 해당 환경이 필요하므로 개발 PC에서 확인하지 못한 항목을 완료로 표시하지 않는다.
 
-## 12. 구현자에게 맡기는 것
+## 12. 추가 결정: Mac·Windows 통합 설치 (2026-12-03)
+
+사용자 요청으로 확정했다. CLI·우클릭·데스크톱 앱을 따로 설치하고 허브 주소를 두 곳(`VECTIO_URL`, 앱 설정)에 넣는 절차가 불편해서다.
+
+- Mac·Windows는 `deploy/build-desktop.sh`·`deploy/build-desktop.ps1` 명령 하나로 앱·CLI·우클릭 공유를 함께 설치한다.
+- CLI(`vectio`)는 Tauri sidecar로 앱 번들에 넣는다. Windows는 설치 파일(NSIS 훅)이 사용자 PATH와 보내기 메뉴를 등록·제거하고,
+  macOS는 앱이 실행될 때 `~/.local/bin/vectio` 링크, PATH, Finder 빠른 동작을 등록한다.
+- 허브 주소는 앱 설정 파일 한 곳에 저장한다. CLI는 `VECTIO_URL`을 우선하고 없으면 앱 설정을 읽으며, 우클릭 공유(앱 `--share`)는 앱 설정을 우선한다.
+  설정 파일이 손상됐거나 주소가 잘못됐으면 다른 주소로 넘어가지 않고 실패한다.
+- 우분투 서버 설치와 앱 없는 CLI 설치(`cargo install`)는 그대로 둔다.
+
+## 13. 구현자에게 맡기는 것
 
 모듈 내부 구조, 내부 타입과 함수 이름, UI 세부 스타일, 오류 문구, 정리 주기 구현 방법.

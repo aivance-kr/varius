@@ -12,7 +12,8 @@ Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 �
 
 - **목적**: 같은 tailnet에 속한 서버와 PC 사이의 파일·클립보드 공유. 공인 인터넷 공개 서비스가 아니다.
 - **형태**: 바이너리 하나(`vectio`)가 서버(`serve`)와 CLI 클라이언트(`push`/`pull`/`list`)를 겸한다.
-  선택 기능으로 macOS·Windows 데스크톱 앱(`vectio-app`, Tauri v2)이 있다.
+  선택 기능으로 macOS·Windows 데스크톱 앱(`vectio-app`, Tauri v2)이 있다. 앱 설치 한 번으로 CLI(sidecar)와 우클릭 공유가 함께 설치되고,
+  허브 주소는 앱 설정 한 곳에 저장한다(아래 "데스크톱 앱" 참고).
 - **클립보드**: 텍스트와 이미지를 명시적으로 올리고 받는다. OS 클립보드 자동 동기화는 하지 않는다.
 - **실행 환경**: 서버는 우분투 서버에서 systemd로 상주한다. 클라이언트(CLI·웹)는 macOS, Windows, 우분투 서버를 모두 지원한다.
 - **현재 상태**: 구현 완료. 로컬 검증(macOS, Docker `rust:1.89`)은 통과했고 실제 환경 항목은 README의 "검증 현황"에 미확인으로 기록했다. 세부 설계는
@@ -148,7 +149,7 @@ IP가 바뀌어도 유효하고 입력하기 쉽다. 호스트명은 환경마�
 | `vectio pull --clipboard` | 가장 최근 텍스트 또는 이미지 항목을 OS 클립보드에 넣기 |
 | `vectio pull` | **가장 최근 텍스트** 항목을 `stdout`으로 출력 |
 | `vectio list` | 항목 목록 출력 |
-| `vectio share <파일>...` / `vectio <파일>` | 화면 없이 업로드 후 OS 알림으로 결과 표시(`VECTIO_NO_NOTIFY`로 끔). `deploy/windows-sendto.ps1`·`deploy/macos-quick-action.sh`(+`macos-share.sh`)가 연결 |
+| `vectio share <파일>...` / `vectio <파일>` | 화면 없이 업로드 후 OS 알림으로 결과 표시(`VECTIO_NO_NOTIFY`로 끔). 앱을 설치하면 우클릭이 앱 `--share`로 연결된다. 앱 없이 쓸 때는 `deploy/windows-sendto.ps1`·`deploy/macos-quick-action.sh`(+`macos-share.sh`)가 연결 |
 | `vectio pull --file build.tar.gz` | 이름으로 파일을 내려받기 |
 
 - **`stdin` 자동 감지**: `std::io::IsTerminal`로 판별한다. 우선순위는 ① `--clipboard` ② 위치 인자 ③ `stdin` 순이다.
