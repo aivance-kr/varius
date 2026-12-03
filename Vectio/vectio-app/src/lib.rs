@@ -8,6 +8,8 @@ mod commands;
 #[cfg(desktop)]
 mod desktop;
 mod hub;
+#[cfg(target_os = "macos")]
+mod integration;
 mod notify;
 mod settings;
 pub mod share;
@@ -69,6 +71,9 @@ fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
         desktop::create_tray(handle)?;
         desktop::register_shortcut(handle);
     }
+    // CLI 경로와 Finder 빠른 동작을 등록한다(Windows는 설치 파일이 한다)
+    #[cfg(target_os = "macos")]
+    integration::spawn();
     notify::request_permission(handle);
     tauri::async_runtime::spawn(notify::watch_hub(handle.clone(), watched));
     Ok(())
