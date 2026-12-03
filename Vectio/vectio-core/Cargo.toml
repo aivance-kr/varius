@@ -1,0 +1,19 @@
+[package]
+name = "vectio-core"
+description = "Vectio 허브 API 클라이언트·데이터 모델·OS 클립보드 라이브러리"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+arboard.workspace = true
+futures-util.workspace = true
+image.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true

@@ -1,0 +1,30 @@
+[package]
+name = "vectio-cli"
+description = "Tailscale 내부망 파일·클립보드 공유 허브 (서버·CLI 실행 파일)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "vectio_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vectio"
+path = "src/main.rs"
+
+[dependencies]
+vectio-core.workspace = true
+axum.workspace = true
+clap.workspace = true
+futures-util.workspace = true
+reqwest.workspace = true
+rust-embed.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+unicode-normalization.workspace = true
+uuid.workspace = true
