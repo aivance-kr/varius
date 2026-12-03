@@ -2,3 +2,4 @@
 /data/
 /deploy/vectio.env
 /deploy/vectio.service
+/vectio-app/gen/
