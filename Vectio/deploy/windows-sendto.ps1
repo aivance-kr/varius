@@ -6,7 +6,7 @@
   vectio.exe를 가리키는 바로가기를 SendTo 폴더에 만든다. 파일을 골라 보내기를 누르면
   vectio가 화면 없이 파일을 올리고 Windows 알림으로 결과를 알린다.
   -App을 주면 vectio.exe 대신 데스크톱 앱(vectio-app.exe)을 가리킨다. 앱은 파일 경로 인자를 받으면
-  창 없이 올리고 끝나며, 허브 주소는 앱 설정을 우선하고 없을 때만 VECTIO_URL을 쓴다.
+  `--share` 인자로 창 없이 올리고 끝나며, 허브 주소는 앱 설정을 우선하고 없을 때만 VECTIO_URL을 쓴다.
   -Url을 주면 사용자 환경변수 VECTIO_URL로 저장한다(탐색기가 실행하는 프로그램은
   터미널의 환경변수를 받지 못하므로 사용자 환경변수여야 한다).
 
@@ -71,6 +71,10 @@ if ($Url) {
 $shell = New-Object -ComObject WScript.Shell
 $shortcut = $shell.CreateShortcut($link)
 $shortcut.TargetPath = $Exe
+if ($App) {
+    # 앱은 명시적인 --share가 있어야 창 없이 올린다. 보내기가 선택한 파일 경로가 이 뒤에 붙는다
+    $shortcut.Arguments = '--share'
+}
 # 보내기가 선택한 파일 경로를 뒤에 붙여 실행한다. 창은 최소화로 띄운다(7)
 $shortcut.WindowStyle = 7
 $shortcut.Description = 'Vectio 허브로 파일을 올린다'
