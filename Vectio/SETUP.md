@@ -72,7 +72,7 @@ cargo build --release
 
 **4) 접속 허용 이름 설정 (필수)**
 
-서버는 `Host` 헤더가 허용 목록에 없는 요청을 거부합니다. 기본값은 `hostname` 출력 하나뿐이라, **짧은 이름(예: `ubuntu-server`)과 전체 이름(예: `ubuntu-server.tail1234.ts.net`)을 둘 다 적어야 합니다.** 하나라도 빠지면 그 이름으로는 접속이 거부되고, 전체 이름은 HTTPS에도 필요합니다.
+서버는 `Host` 헤더가 허용 목록에 없는 요청을 거부합니다. 기본값은 `hostname` 출력 하나뿐이라, **짧은 이름(예: `martin-server`)과 전체 이름(예: `martin-server.tail1234.ts.net`)을 둘 다 적어야 합니다.** 하나라도 빠지면 그 이름으로는 접속이 거부되고, 전체 이름은 HTTPS에도 필요합니다.
 
 아래 명령은 Tailscale에 등록된 이 서버의 이름을 읽어 `deploy/vectio.env`에 그대로 씁니다. 고칠 값이 없으니 한 번에 붙여넣어 실행합니다(`~/varius/Vectio`에서).
 
@@ -120,8 +120,8 @@ fi
 이름은 4)단계와 같은 방법으로 Tailscale에서 직접 읽으므로 `bash`·`zsh` 어디서 붙여넣어도 같은 결과가 나옵니다. 출력 예:
 
 ```text
-짧은 이름: http://ubuntu-server:18080
-전체 이름: http://ubuntu-server.tail1234.ts.net:18080
+짧은 이름: http://martin-server:18080
+전체 이름: http://martin-server.tail1234.ts.net:18080
 IP 주소:   http://100.101.102.103:18080
 ```
 
@@ -137,7 +137,7 @@ IP 주소:   http://100.101.102.103:18080
 **Windows PC·Mac**
 
 1. <https://tailscale.com/download> 에서 Tailscale을 설치하고 같은 계정으로 로그인합니다.
-2. 브라우저(Chrome, Edge 등)에서 1절 6)단계에서 출력한 짧은 이름 주소(예: `http://ubuntu-server:18080`)에 접속합니다.
+2. 브라우저(Chrome, Edge 등)에서 1절 6)단계에서 출력한 짧은 이름 주소(예: `http://martin-server:18080`)에 접속합니다.
 3. 자주 쓰면 즐겨찾기에 추가합니다.
 
 **Android 폰**
@@ -198,7 +198,7 @@ Tailscale이 켜진 상태에서 아래를 PowerShell에서 진행합니다. Win
 5. 서버 주소를 등록하고 **PowerShell 창을 닫았다가 새로 엽니다**.
 
    ```powershell
-   [Environment]::SetEnvironmentVariable("VECTIO_URL", "http://ubuntu-server:18080", "User")
+   [Environment]::SetEnvironmentVariable("VECTIO_URL", "http://martin-server:18080", "User")
    ```
 
 6. 확인합니다. 오류 없이 끝나면 성공입니다.
@@ -230,10 +230,12 @@ Tailscale이 켜진 상태에서 아래를 PowerShell에서 진행합니다. Win
 
 ### Windows: 보내기 > Vectio로 공유
 
-PowerShell에서 실행합니다. `vectio.exe`가 PATH에 있어야 하고, 주소는 사용자 환경변수 `VECTIO_URL`로 저장됩니다.
+PowerShell에서 소스 폴더로 이동해 실행합니다. `vectio.exe`가 PATH에 있어야 하고, 주소는 사용자 환경변수 `VECTIO_URL`로 저장됩니다.
+Windows 기본 실행 정책은 `.ps1` 실행을 막으므로 `-ExecutionPolicy Bypass`로 이번 실행만 허용합니다(시스템 설정은 바뀌지 않습니다).
 
 ```powershell
-.\deploy\windows-sendto.ps1 -Url "http://ubuntu-server:18080"
+cd $HOME\varius\Vectio
+powershell -ExecutionPolicy Bypass -File .\deploy\windows-sendto.ps1 -Url "http://martin-server:18080"
 ```
 
 - 이미 `VECTIO_URL`을 등록했다면 `-Url`을 빼도 됩니다. `vectio.exe`가 PATH에 없으면 `-Exe C:\경로\vectio.exe`를 붙입니다.
@@ -242,36 +244,42 @@ PowerShell에서 실행합니다. `vectio.exe`가 PATH에 있어야 하고, 주�
   허브 주소는 앱 설정을 우선하고, 설정 파일이 없을 때만 `VECTIO_URL`을 씁니다(설정 파일이 손상됐으면 실패).
 
   ```powershell
-  .\deploy\windows-sendto.ps1 -App
+  powershell -ExecutionPolicy Bypass -File .\deploy\windows-sendto.ps1 -App
   ```
 
-- 삭제: `.\deploy\windows-sendto.ps1 -Uninstall`
+- 삭제: `powershell -ExecutionPolicy Bypass -File .\deploy\windows-sendto.ps1 -Uninstall`
 
 ### macOS: Finder 빠른 동작
 
-빠른 동작은 터미널 환경변수를 받지 못하므로 허브 주소를 설정 파일에 한 번 저장합니다(`VECTIO_URL`이 설정된 터미널에서 실행).
+등록 스크립트가 빠른 동작(`~/Library/Services/Vectio로 공유.workflow`)을 직접 만듭니다. Automator를 열 필요가 없습니다.
+터미널에서 소스 폴더로 이동한 뒤, 쓰는 쪽 하나만 실행합니다.
 
 ```bash
-mkdir -p ~/.config/vectio && printf 'export VECTIO_URL=%s\n' "$VECTIO_URL" > ~/.config/vectio/env
+cd ~/varius/Vectio
 ```
 
-```bash
-mkdir -p ~/.local/bin && cp deploy/macos-share.sh ~/.local/bin/vectio-share && chmod +x ~/.local/bin/vectio-share
-```
+- **CLI(`vectio`)로 연결**: [3. CLI 설치](#3-cli-설치-선택)를 마친 경우. 빠른 동작은 터미널 환경변수를 받지 못하므로 허브 주소를
+  `~/.config/vectio/env`에 저장하고, 실행용 스크립트를 `~/.local/bin/vectio-share`에 복사합니다.
 
-1. **Automator**를 열고 새 문서 > **빠른 동작**을 고릅니다.
-2. 상단 설정을 "**파일 또는 폴더**" 항목을 받음, 위치 "**Finder.app**"으로 맞춥니다.
-3. **셸 스크립트 실행**을 끌어 놓고, 셸 `/bin/sh`, 입력 전달 방식을 "**인자로**"로 바꿉니다.
-4. 스크립트 내용을 아래 한 줄로 바꿉니다.
+  ```bash
+  sh deploy/macos-quick-action.sh --url http://martin-server:18080
+  ```
 
-   ```sh
-   "$HOME/.local/bin/vectio-share" "$@"
-   ```
+- **데스크톱 앱으로 연결**: [5. 데스크톱 앱 설치](#5-데스크톱-앱-설치-선택)로 `Vectio.app`을 `응용 프로그램`에 넣은 경우.
+  CLI가 없어도 되고, 허브 주소는 앱에 저장한 값을 씁니다(앱을 한 번 실행해 주소를 저장해 두어야 합니다).
 
-5. `Vectio로 공유`라는 이름으로 저장합니다. Finder에서 파일 우클릭 > 빠른 동작 > **Vectio로 공유**.
-   처음에는 시스템 설정 > 알림에서 스크립트 편집기(또는 Automator) 알림을 허용해야 결과가 보일 수 있습니다.
+  ```bash
+  sh deploy/macos-quick-action.sh --app
+  ```
 
-`vectio`가 PATH에 없는 위치에 있으면 스크립트 앞에 `VECTIO_BIN=/전체/경로/vectio`를 붙입니다.
+사용: Finder에서 파일(여러 개 가능)을 우클릭 > **빠른 동작** > **Vectio로 공유**. 결과는 macOS 알림으로 뜹니다.
+
+- 메뉴에 보이지 않으면 Finder를 다시 시작합니다(`killall Finder`). 그래도 없으면 시스템 설정 > 일반 > 로그인 항목 및 확장 프로그램 >
+  확장 프로그램 > **Finder**(macOS 버전에 따라 "빠른 동작")에서 **Vectio로 공유**를 켭니다. 우클릭 > 빠른 동작 > **사용자화...**에서도 켤 수 있습니다.
+- 처음 공유할 때 알림이 안 보이면 시스템 설정 > 알림에서 **스크립트 편집기** 알림을 허용합니다(알림은 `osascript`로 띄웁니다).
+- `vectio`를 기본 위치(`~/.cargo/bin`, Homebrew, `~/.local/bin`) 밖에 설치했다면 `~/.config/vectio/env`에
+  `export VECTIO_BIN=/전체/경로/vectio` 줄을 추가합니다.
+- 허브 주소를 바꾸려면 같은 명령을 새 주소로 다시 실행합니다. 삭제: `sh deploy/macos-quick-action.sh --uninstall`
 
 ## 5. 데스크톱 앱 설치 (선택)
 
@@ -308,7 +316,7 @@ Mac·Windows에서 트레이에 상주하며 `Alt+V`(macOS `Option+V`)로 창을
    ```
 
 4. `응용 프로그램`에서 **Vectio**를 실행합니다. 알림 허용 창이 뜨면 허용하고, 허브 주소에 1절 6)단계의 짧은 이름 주소
-   (예: `http://ubuntu-server:18080`)를 넣고 **연결**을 누릅니다.
+   (예: `http://martin-server:18080`)를 넣고 **연결**을 누릅니다.
 
 **Windows PC**
 
@@ -362,7 +370,7 @@ deploy/serve.sh
 옵션을 직접 주려면 바이너리를 실행합니다. `--bind`는 필수이고 Tailscale 주소와 루프백만 받습니다.
 
 ```bash
-vectio serve --bind "$(tailscale ip -4):18080" --ttl 24h --allow-host ubuntu-server --allow-host ubuntu-server.tail1234.ts.net
+vectio serve --bind "$(tailscale ip -4):18080" --ttl 24h --allow-host martin-server --allow-host martin-server.tail1234.ts.net
 ```
 
 ## HTTPS 추가 (선택)
@@ -387,7 +395,7 @@ vectio serve --bind "$(tailscale ip -4):18080" --ttl 24h --allow-host ubuntu-ser
    sudo tailscale serve --bg 18080
    ```
 
-4. 브라우저에서 서버 설치 6)단계에서 출력한 **전체 이름** 주소(`http://`를 `https://`로 바꾸고 `:18080`을 뺀 것, 예: `https://ubuntu-server.tail1234.ts.net`)로 접속합니다. **짧은 이름으로는 HTTPS가 되지 않습니다.**
+4. 브라우저에서 서버 설치 6)단계에서 출력한 **전체 이름** 주소(`http://`를 `https://`로 바꾸고 `:18080`을 뺀 것, 예: `https://martin-server.tail1234.ts.net`)로 접속합니다. **짧은 이름으로는 HTTPS가 되지 않습니다.**
    기존 HTTP 주소도 계속 쓸 수 있습니다.
 
 끄려면 다음을 실행합니다.

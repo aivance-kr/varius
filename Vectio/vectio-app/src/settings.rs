@@ -74,13 +74,13 @@ impl Settings {
 /// 입력한 허브 주소를 검사해 정규화한다.
 ///
 /// `http`/`https`만 받고 계정 정보·경로·질의·조각은 거부한다. 웹 UI가 `/api/v1`을 절대 경로로 부르므로
-/// 허브는 루트에 있어야 한다. 스킴을 빼고 `ubuntu-server:18080`처럼 적으면 `http://`를 붙인다.
+/// 허브는 루트에 있어야 한다. 스킴을 빼고 `martin-server:18080`처럼 적으면 `http://`를 붙인다.
 pub fn parse_server_url(input: &str) -> Result<Url, String> {
     let input = input.trim();
     if input.is_empty() {
         return Err("허브 주소를 입력하세요".to_string());
     }
-    let invalid = || "올바른 허브 주소가 아닙니다 (예: http://ubuntu-server:18080)".to_string();
+    let invalid = || "올바른 허브 주소가 아닙니다 (예: http://martin-server:18080)".to_string();
     let text = if input.contains("://") {
         input.to_string()
     } else {
@@ -118,16 +118,16 @@ mod tests {
     #[test]
     fn 주소_정규화() {
         for (input, expected) in [
-            ("http://ubuntu-server:18080", "http://ubuntu-server:18080/"),
+            ("http://martin-server:18080", "http://martin-server:18080/"),
             (
-                " http://ubuntu-server:18080/ ",
-                "http://ubuntu-server:18080/",
+                " http://martin-server:18080/ ",
+                "http://martin-server:18080/",
             ),
-            ("ubuntu-server:18080", "http://ubuntu-server:18080/"),
+            ("martin-server:18080", "http://martin-server:18080/"),
             ("100.64.0.1:18080", "http://100.64.0.1:18080/"),
             (
-                "https://ubuntu-server.tail1234.ts.net",
-                "https://ubuntu-server.tail1234.ts.net/",
+                "https://martin-server.tail1234.ts.net",
+                "https://martin-server.tail1234.ts.net/",
             ),
         ] {
             assert_eq!(
@@ -157,8 +157,8 @@ mod tests {
 
     #[test]
     fn 원격_패턴은_origin_기준() {
-        let url = parse_server_url("http://ubuntu-server:18080").unwrap();
-        assert_eq!(remote_pattern(&url), "http://ubuntu-server:18080/*");
+        let url = parse_server_url("http://martin-server:18080").unwrap();
+        assert_eq!(remote_pattern(&url), "http://martin-server:18080/*");
         let url = parse_server_url("https://hub.example.ts.net").unwrap();
         assert_eq!(remote_pattern(&url), "https://hub.example.ts.net/*");
     }
@@ -169,14 +169,14 @@ mod tests {
         let path = dir.path().join("nested").join(FILE_NAME);
         assert_eq!(Settings::load(&path).unwrap(), Settings::default());
         let settings = Settings {
-            server_url: Some("http://ubuntu-server:18080/".to_string()),
+            server_url: Some("http://martin-server:18080/".to_string()),
         };
         settings.save(&path).unwrap();
         let loaded = Settings::load(&path).unwrap();
         assert_eq!(loaded, settings);
         assert_eq!(
             loaded.server().unwrap().as_str(),
-            "http://ubuntu-server:18080/"
+            "http://martin-server:18080/"
         );
         assert!(!path.with_extension("json.tmp").exists());
     }

@@ -11,10 +11,10 @@
   터미널의 환경변수를 받지 못하므로 사용자 환경변수여야 한다).
 
 .EXAMPLE
-  .\windows-sendto.ps1 -Url http://ubuntu-server:18080
-  .\windows-sendto.ps1 -Exe C:\Tools\vectio.exe
-  .\windows-sendto.ps1 -App
-  .\windows-sendto.ps1 -Uninstall
+  powershell -ExecutionPolicy Bypass -File .\windows-sendto.ps1 -Url http://martin-server:18080
+  powershell -ExecutionPolicy Bypass -File .\windows-sendto.ps1 -Exe C:\Tools\vectio.exe
+  powershell -ExecutionPolicy Bypass -File .\windows-sendto.ps1 -App
+  powershell -ExecutionPolicy Bypass -File .\windows-sendto.ps1 -Uninstall
 #>
 [CmdletBinding()]
 param(
@@ -60,7 +60,7 @@ $Exe = (Resolve-Path -LiteralPath $Exe).Path
 if ($Url) {
     $uri = $null
     if (-not [Uri]::TryCreate($Url, [UriKind]::Absolute, [ref]$uri) -or $uri.Scheme -notin 'http', 'https') {
-        throw "허브 주소가 올바르지 않습니다: $Url (예: http://ubuntu-server:18080)"
+        throw "허브 주소가 올바르지 않습니다: $Url (예: http://martin-server:18080)"
     }
     [Environment]::SetEnvironmentVariable('VECTIO_URL', $Url, 'User')
     Write-Host "사용자 환경변수 VECTIO_URL을 설정했습니다: $Url"
