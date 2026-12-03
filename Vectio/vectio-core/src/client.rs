@@ -129,6 +129,22 @@ impl Client {
         self.send(self.http.get(url)).await
     }
 
+    /// 항목의 원본을 메모리로 받는다. `max` 바이트를 넘으면 받기를 멈추고 오류를 낸다.
+    /// 클립보드처럼 작은 본문에만 쓰고, 파일 저장은 [`Client::content`]로 스트림을 읽는다.
+    pub async fn content_bytes(&self, id: &str, max: u64) -> Result<Vec<u8>, Error> {
+        let too_large = || Error::new(format!("{max}바이트보다 큰 항목은 받지 않습니다"));
+        let mut response = self.content(id).await?;
+        let mut body = Vec::new();
+        // 서버가 알린 크기를 믿지 않고 받은 양으로 상한을 지킨다
+        while let Some(chunk) = response.chunk().await.map_err(|e| self.failed(&e))? {
+            if (body.len() + chunk.len()) as u64 > max {
+                return Err(too_large());
+            }
+            body.extend_from_slice(&chunk);
+        }
+        Ok(body)
+    }
+
     /// 항목을 삭제한다.
     pub async fn delete(&self, id: &str) -> Result<(), Error> {
         let url = self.url(&["items", id])?;
