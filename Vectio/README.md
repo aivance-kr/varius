@@ -5,16 +5,17 @@
 Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 초고속 공유하는 Rust 기반 셀프호스팅 허브입니다.
 같은 tailnet에 속한 서버와 PC 사이에서 외부 클라우드를 거치지 않고 파일과 클립보드를 주고받는 것이 목적입니다.
 
-> **현재 상태: 설계 단계.** 아직 구현된 코드가 없습니다. 아래 기능과 사용법은 구현 목표이며 바뀔 수 있습니다.
+> **현재 상태: 구현 완료, 로컬 검증 통과.** macOS와 Docker `rust:1.89`(Linux)에서 검증했습니다.
+> 실제 환경이 필요한 항목은 [검증 현황](#검증-현황)에 미확인으로 남겨 두었습니다.
 
-## 목표 기능
+## 기능
 
 - **파일 공유** — 파일을 메모리에 모두 올리지 않고 디스크와 네트워크 사이에서 바로 스트리밍합니다.
 - **클립보드 공유** — 텍스트와 이미지를 올리고 다른 기기에서 CLI나 웹 UI로 받습니다.
 - **웹 UI** — 설치 없이 브라우저로 업로드·다운로드하고, 새 항목은 SSE로 실시간 반영됩니다.
-- **CLI** — 터미널에서 올리고 받으며, 파이프(`stdin`) 입력을 지원합니다.
+- **CLI (선택)** — 터미널에서 올리고 받으며, 파이프(`stdin`) 입력을 지원합니다.
 - **통합 타임라인** — 텍스트, 이미지, 파일을 모아 보여주며 CLI와 웹에서 올린 항목을 한 화면에 표시합니다.
-- **크로스 플랫폼** — 우분투 서버에서 systemd로 상주하고 macOS, Windows, 우분투 서버에서 사용합니다.
+- **설치는 서버 한 대만** — 우분투 서버에서 systemd로 상주하고, 다른 기기는 브라우저로 접속합니다. CLI는 macOS, Windows, 우분투에서 선택적으로 씁니다.
 - **자동 만료** — 보관 기간이 지난 파일을 백그라운드에서 삭제합니다.
 - **단일 실행 파일** — 웹 UI까지 바이너리 하나에 포함되어 별도 정적 파일이 필요 없습니다.
 
@@ -28,136 +29,61 @@ Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 �
 
 바이너리 `vectio` 하나가 서버와 CLI 클라이언트를 겸합니다.
 
-## 사용법 (예정)
+## 설치
 
-### 1. 서버 실행
+**Vectio는 우분투 서버 한 대에만 설치합니다.** 다른 기기(Windows PC, Mac, Android 폰)는 같은 tailnet에
+Tailscale만 켜고 브라우저로 접속합니다.
 
-메인 서버에서 한 번 실행합니다. Tailscale IP에만 바인딩하므로 내부망 전용으로 동작하고,
-항목은 24시간 후 자동 만료됩니다.
+설치·접속·서버 설정·HTTPS·문제 해결은 [설치 가이드(`SETUP.md`)](SETUP.md)에 단계별로 있습니다.
 
-```bash
-vectio serve --bind "$(tailscale ip -4):8080" --ttl 24h --allow-host ubuntu-server
-```
+| 하고 싶은 일 | 설치 가이드 |
+|---|---|
+| 우분투 서버에 설치하고 systemd로 상주 | [1. 우분투 서버 설치](SETUP.md#1-우분투-서버-설치) |
+| PC·폰 브라우저로 접속 | [2. 다른 기기에서 브라우저로 접속](SETUP.md#2-다른-기기에서-브라우저로-접속) |
+| 터미널에서 `vectio` 명령 쓰기 | [3. CLI 설치 (선택)](SETUP.md#3-cli-설치-선택) |
+| 포트·보관 시간·허용 이름 바꾸기, 갱신·삭제 | [서버 설정 (선택)](SETUP.md#서버-설정-선택) |
+| 웹 UI에서 이미지 원클릭 복사 | [HTTPS 추가 (선택)](SETUP.md#https-추가-선택) |
+| 접속이 안 될 때 | [문제 해결](SETUP.md#문제-해결) |
 
-`ubuntu-server`는 접속에 사용할 서버의 MagicDNS 이름입니다. 실제 환경의 이름으로 바꿔 실행합니다.
-상시 운영은 우분투 서버의 systemd 서비스로 실행하며, 유닛과 설치 절차는 구현 시 `deploy/`에 추가합니다.
+## 사용법
 
-#### HTTPS 추가 (선택)
+### 웹 UI 사용
 
-웹 UI에서 이미지를 클립보드로 복사하려면 HTTPS가 필요합니다. 텍스트·파일 공유는 HTTP만으로 사용할 수 있습니다.
+- **텍스트 올리기**: 입력창에 붙여넣고 전송합니다.
+- **이미지 올리기**: 캡처한 이미지를 페이지에 붙여넣습니다(PC에서 `Ctrl+V`).
+- **파일 올리기**: PC는 화면 아무 곳에나 끌어다 놓고, 폰은 **파일 선택** 버튼으로 고릅니다.
+- **받기**: 다른 기기에서 올린 항목은 새로고침 없이 바로 타임라인에 나타납니다. 텍스트는 복사 버튼, 파일·이미지는 항목을 눌러 내려받습니다.
+- **이미지 복사**는 HTTP 주소에서 안 됩니다. 이미지를 내려받거나 우클릭(길게 누르기) → **이미지 복사**를 쓰고, 버튼 한 번으로 복사하려면 [HTTPS 추가](SETUP.md#https-추가-선택)를 구성합니다.
 
-> **주의:** HTTPS 인증서를 발급하면 서버 이름과 tailnet DNS 이름이 공개 Certificate Transparency 로그에 영구히 남습니다.
-> 기기 이름에 민감한 정보가 있다면 먼저 이름을 바꾸세요.
+### CLI 명령
 
-1. Tailscale 관리 콘솔의 DNS 페이지에서 MagicDNS와 HTTPS Certificates를 켭니다.
-2. 루프백 주소와 전체 MagicDNS 이름을 추가해 서버를 실행합니다. `<tailnet>`은 관리 콘솔 DNS 페이지에 표시된 tailnet 이름에서 `.ts.net` 앞부분입니다.
+CLI는 선택 기능입니다. 설치와 `VECTIO_URL` 등록은 [3. CLI 설치 (선택)](SETUP.md#3-cli-설치-선택)를 보세요.
+서버·Windows·macOS 어디서든 `VECTIO_URL`이 등록되어 있으면 같습니다. 예시는 bash 기준입니다.
 
-   ```
-   vectio serve --bind "$(tailscale ip -4):8080" --bind 127.0.0.1:8080 --ttl 24h --allow-host ubuntu-server --allow-host ubuntu-server.<tailnet>.ts.net
-   ```
+| 하고 싶은 일 | 명령 |
+|---|---|
+| 로그를 파이프로 보내기 | `cat error.log \| vectio push` |
+| 텍스트 보내기 | `vectio push "hello"` |
+| 파일 보내기 | `vectio push ./build.tar.gz` |
+| 이미지를 파이프로 보내기 | `cat shot.png \| vectio push` |
+| OS 클립보드 보내기 | `vectio push --clipboard` |
+| 화면 없이 파일 올리고 알림만 받기 | `vectio share ./a.zip` 또는 `vectio ./a.zip` |
+| 최신 텍스트 출력 | `vectio pull` |
+| 최신 텍스트를 macOS 클립보드로 | `vectio pull \| pbcopy` |
+| 최신 항목을 OS 클립보드로 | `vectio pull --clipboard` |
+| 목록 보기 | `vectio list` |
+| 파일 받기 | `vectio pull --file build.tar.gz` |
+| 저장 위치 지정·덮어쓰기 | `vectio pull --file build.tar.gz --output ~/Downloads --force` |
 
-3. Tailscale이 HTTPS로 중계하게 합니다. 재부팅 후에도 유지됩니다.
-
-   ```bash
-   sudo tailscale serve --bg 8080
-   ```
-
-이후 `https://ubuntu-server.<tailnet>.ts.net`으로 접속합니다. 짧은 이름은 HTTPS에서 쓸 수 없습니다.
-기존 HTTP 주소도 계속 사용할 수 있습니다. HTTPS를 끄려면 다음을 실행합니다.
-
-```bash
-sudo tailscale serve --https=443 8080 off
-```
-
-### 2. CLI
-
-서버 주소를 환경변수에 등록합니다. IP 대신 Tailscale MagicDNS 이름을 쓰면 IP가 바뀌어도 그대로 쓸 수 있습니다.
-
-macOS·우분투에서는 셸 설정 파일(`~/.zshrc`, `~/.bashrc` 등)에 넣습니다.
-
-```bash
-export VECTIO_URL="http://ubuntu-server:8080"
-```
-
-Windows PowerShell에서는 아래 명령을 실행한 뒤 새 창을 엽니다.
-
-```powershell
-[Environment]::SetEnvironmentVariable("VECTIO_URL", "http://ubuntu-server:8080", "User")
-```
-
-파이프로 텍스트나 로그를 전송합니다.
-
-```bash
-cat error.log | vectio push
-```
-
-텍스트를 직접 전송합니다.
-
-```bash
-vectio push "hello from server"
-```
-
-파일을 업로드합니다. 인자가 존재하는 파일이면 파일로, 아니면 텍스트로 전송합니다.
-
-```bash
-vectio push ./build.tar.gz
-```
-
-가장 최근에 올라온 텍스트를 출력합니다.
-
-```bash
-vectio pull
-```
-
-macOS에서는 바로 클립보드에 넣을 수 있습니다.
-
-```bash
-vectio pull | pbcopy
-```
-
-OS 클립보드의 텍스트나 이미지를 그대로 전송하고, 다른 기기의 클립보드로 받습니다.
-
-```bash
-vectio push --clipboard
-```
-
-```bash
-vectio pull --clipboard
-```
-
-이미지를 파이프로 전송합니다.
-
-```bash
-cat shot.png | vectio push
-```
-
-목록을 확인하고 특정 파일을 내려받습니다.
-
-```bash
-vectio list
-```
-
-```bash
-vectio pull --file build.tar.gz
-```
-
-| 환경 | `--clipboard` | 비고 |
-|---|---|---|
-| macOS | 지원 | `pbcopy`/`pbpaste` 파이프도 사용 가능(텍스트) |
-| Windows | 지원 | PowerShell 5.1 파이프는 바이너리·한글이 깨질 수 있어 `--clipboard`나 파일 인자를 권장 |
-| 우분투 서버 | 미지원 | 디스플레이 세션이 없으면 OS 클립보드가 없음. 파이프나 파일 인자 사용 |
+- `push` 인자는 존재하는 파일이면 파일로, 아니면 텍스트로 보냅니다. 무엇으로 보냈는지 `stderr`에 표시됩니다.
+  강제로 지정하려면 `--file <경로>` 또는 `--text <값>`을 씁니다.
+- `pull --file`은 공백 든 이름(`Tab 1 widget.png`)을 따옴표 없이 적어도 받습니다. 공백이 두 칸 이상 이어진 이름만 따옴표로 감쌉니다.
+  저장할 때는 공백을 `_`로 바꿔 바로 쓸 수 있게 합니다(`Tab_1_widget.png`).
+- `share`(경로만 넘겨도 같음)는 출력 없이 올리고 OS 알림으로 결과를 알립니다. 탐색기 보내기·Finder 빠른 동작 연결은 [SETUP.md](SETUP.md#4-우클릭으로-파일-공유-선택)를 보세요.
+- `--clipboard`는 macOS·Windows에서 지원하고, 디스플레이가 없는 우분투 서버에서는 지원하지 않습니다.
 
 > API 키나 비밀번호를 명령 인자로 넘기면 셸 기록과 프로세스 목록에 남습니다.
 > 민감한 값은 `pbpaste | vectio push`처럼 파이프로 보내세요. 올린 값은 만료 전까지 허브에 접근 가능한 tailnet 기기에서 볼 수 있습니다.
-
-### 3. 웹 브라우저 (모바일·GUI)
-
-브라우저에서 `http://ubuntu-server:8080`에 접속합니다.
-
-- **텍스트**: 입력창에 붙여넣고 전송하면 CLI로 올린 로그와 함께 타임라인에 표시되고, 원클릭으로 복사할 수 있습니다.
-- **이미지**: 캡처 이미지를 붙여넣으면 업로드되고 타임라인에 미리보기가 표시됩니다. HTTPS로 접속하면 원클릭으로 복사하고, HTTP에서는 복사 버튼 대신
-  다운로드나 브라우저의 "이미지 복사" 메뉴를 사용합니다.
-- **파일**: 화면 어디든 드래그 앤 드롭하면 즉시 업로드됩니다. 모바일에서도 터치 한 번으로 내려받습니다.
 
 ## 기술 스택
 
@@ -177,20 +103,44 @@ vectio pull --file build.tar.gz
 | [`tempfile`](https://docs.rs/tempfile) | 다운로드 임시 파일 |
 | [Tailscale](https://tailscale.com/) | 기기 간 암호화 네트워크 |
 
-## 준비물
-
-- Rust 1.89 이상과 Cargo(현재 의존성 조합이 요구하는 최소 버전), C 컴파일러
-- 서버와 각 PC에 Tailscale 설치 및 같은 tailnet 로그인, MagicDNS 활성화
-
 ## 보안
 
 - tailnet 내부 전용입니다. 공인 인터넷이나 Tailscale Funnel로 공개하지 않습니다.
 - 서버는 모든 인터페이스(`0.0.0.0`)가 아니라 Tailscale 주소에만 바인딩합니다.
   HTTPS를 구성할 때만 루프백(`127.0.0.1`)을 추가합니다.
 - 접속한 기기의 주소도 검사해 tailnet과 루프백이 아니면 거부합니다.
+- 브라우저가 다른 사이트에서 보낸 업로드·삭제는 `Origin`·`Sec-Fetch-Site` 헤더로 거부합니다.
+- 실시간 알림(SSE) 동시 연결은 64개까지 받습니다. 넘으면 `TOO_MANY_SUBSCRIBERS`(503)로 거부합니다.
+- systemd 서비스는 데이터 디렉터리 밖의 파일시스템을 읽기 전용으로 두는 등 격리 설정으로 실행합니다(`deploy/vectio.service.in`).
+  `VECTIO_DATA_DIR`를 바꾸면 `deploy/install.sh`를 다시 실행하세요.
 - 앱 자체 인증은 없습니다. 허브에 접속할 수 있는 tailnet 기기와 **허브 서버의 다른 로컬 계정**은 모든 항목을 읽고 지울 수 있습니다.
 - HTTP로 접속하면 브라우저의 Clipboard API를 쓸 수 없어 텍스트를 호환 방식으로 복사합니다.
   브라우저에 따라 수동 복사가 필요할 수 있습니다.
+
+## 검증 현황
+
+2026-12-02 기준.
+
+### 확인함
+
+- macOS(arm64): `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `cargo build --release` 모두 통과.
+- 1GiB 파일 업로드·다운로드(릴리스 바이너리, 루프백): SHA-256 일치. 0.5초 간격 RSS 최댓값은 서버 약 15MB, CLI 약 14MB이고
+  100MB 전송(서버 약 9MB)과 차이가 64MB 미만이라 파일 크기에 비례해 메모리를 쓰지 않습니다.
+- Docker `rust:1.89`(Linux, 최소 Rust 버전): `cargo test`와 `cargo build --release` 통과.
+  디스플레이가 없는 컨테이너에서 `push --clipboard`는 `OS 클립보드를 열 수 없습니다` 안내와 함께 종료 코드 1로 끝납니다.
+  - `tests/deploy.rs`는 `install.sh`가 root 실행을 거부하므로 컨테이너에서 root가 아닌 사용자로 실행해야 통과합니다.
+
+### 미확인 (실제 환경 필요)
+
+아래는 확인하지 못했습니다. 사용 중 문제가 생기면 이 목록을 먼저 의심하세요.
+
+- Windows 빌드와 클립보드(`--clipboard`), `deploy/windows-sendto.ps1`·토스트 알림, macOS 빠른 동작·알림 표시
+- 우분투 서버 systemd 서비스의 재부팅 후 자동 시작
+- 실서버에서 격리 설정(`ProtectSystem=strict` 등)을 적용한 유닛의 기동. Docker `ubuntu:24.04` + systemd에서 가짜 `tailscale`(유닉스 소켓)과
+  가짜 바이너리로 데이터 디렉터리 쓰기, 홈·`/etc` 읽기 전용, 소켓 접속만 확인했습니다
+- LAN 등 tailnet 밖에서 Tailscale IP로 보낸 패킷의 거부
+- `tailscale serve` 경유 시 `Host`·`Origin` 값, SSE 즉시 전달, 1GB 업로드
+- Safari, Firefox에서의 웹 UI 동작
 
 ## 개발
 

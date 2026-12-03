@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Vectio</title>
+<style nonce="__NONCE__">
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --text: #1c1f24; --muted: #6a717c;
+  --border: #d9dde3; --accent: #2563eb; --accent-text: #ffffff;
+  --danger: #c0392b; --ok: #1a9d55; --warn: #d98e04;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14161a; --panel: #1d2026; --text: #e6e8ec; --muted: #9aa1ac;
+    --border: #343943; --accent: #5b8def; --accent-text: #0b0d10;
+    --danger: #ef6a5c; --ok: #3fc67c; --warn: #f0b64a;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body {
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  overflow-x: hidden;
+}
+main { max-width: 760px; margin: 0 auto; padding: 12px; }
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 2px 12px;
+}
+h1 { margin: 0; font-size: 20px; }
+.status { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--warn); }
+.dot.on { background: var(--ok); }
+.dot.off { background: var(--danger); }
+.card {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 10px; padding: 12px; margin-bottom: 12px; min-width: 0;
+}
+textarea {
+  width: 100%; min-height: 84px; resize: vertical; padding: 8px;
+  font: inherit; color: inherit; background: var(--bg);
+  border: 1px solid var(--border); border-radius: 8px;
+}
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.row .grow { flex: 1 1 auto; }
+button, a.btn {
+  font: inherit; font-size: 13px; color: var(--text); background: var(--panel);
+  border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px;
+  cursor: pointer; text-decoration: none; display: inline-block;
+}
+button:hover, a.btn:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+button.danger { color: var(--danger); }
+button:disabled { opacity: 0.5; cursor: default; }
+.hidden { display: none; }
+.hint { color: var(--muted); font-size: 12px; }
+.item { display: flex; flex-direction: column; gap: 6px; }
+.item-head { display: flex; gap: 8px; align-items: flex-start; min-width: 0; }
+.icon { flex: none; }
+.body { flex: 1 1 auto; min-width: 0; }
+.name { font-weight: 600; overflow-wrap: anywhere; }
+.text-body {
+  margin: 0; white-space: pre-wrap; overflow-wrap: anywhere;
+  font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.text-body.open { max-height: 50vh; overflow: auto; }
+.meta { color: var(--muted); font-size: 12px; }
+.actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.thumb {
+  max-width: 100%; max-height: 220px; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--bg); display: block;
+}
+.progress { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+.bar { height: 100%; width: 0; background: var(--accent); }
+.err { color: var(--danger); font-size: 13px; overflow-wrap: anywhere; }
+.upload { display: flex; gap: 8px; align-items: center; }
+.upload .body { min-width: 0; }
+.empty { color: var(--muted); text-align: center; padding: 24px 0; }
+.overlay {
+  position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+  background: rgba(37, 99, 235, 0.18); border: 3px dashed var(--accent);
+  font-size: 20px; pointer-events: none; z-index: 10;
+}
+.overlay.on { display: flex; }
+.more { text-align: center; margin: 8px 0 24px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Vectio</h1>
+    <div class="status"><span id="dot" class="dot"></span><span id="state">연결 중</span></div>
+  </header>
+
+  <section class="card">
+    <textarea id="input" placeholder="텍스트 입력 또는 이미지 붙여넣기 (Ctrl/Cmd+Enter로 전송)"></textarea>
+    <div class="row">
+      <input id="picker" class="hidden" type="file" multiple>
+      <button id="pick" type="button">파일 선택</button>
+      <span class="hint grow">파일은 화면 어디에나 끌어다 놓을 수 있습니다.</span>
+      <button id="send" class="primary" type="button">전송</button>
+    </div>
+    <div id="uploads"></div>
+  </section>
+
+  <section id="list"></section>
+  <div class="more"><button id="more" type="button" class="hidden">더 보기</button></div>
+</main>
+<div id="overlay" class="overlay">여기에 놓아 업로드</div>
+
+<script nonce="__NONCE__">
+(function () {
+  'use strict';
+
+  var API = '/api/v1';
+  var PREVIEW_LIMIT = 20 * 1024 * 1024; // 이미지 미리보기 상한(20MB)
+
+  var $ = function (id) { return document.getElementById(id); };
+  var listEl = $('list');
+  var moreBtn = $('more');
+  var uploadsEl = $('uploads');
+  var inputEl = $('input');
+  var sendBtn = $('send');
+  var dotEl = $('dot');
+  var stateEl = $('state');
+
+  // 항목 상태: id -> { item, body, open }
+  var entries = new Map();
+  var nextBefore = null;
+  var source = null;
+
+  /* ---------- 유틸 ---------- */
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) { e.className = cls; }
+    if (text !== undefined) { e.textContent = text; }
+    return e;
+  }
+
+  function button(label, cls, onClick) {
+    var b = el('button', cls || '', label);
+    b.type = 'button';
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function fmtSize(n) {
+    var units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    var v = n;
+    var i = 0;
+    while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+    return (i === 0 ? String(v) : v.toFixed(v < 10 ? 1 : 0)) + units[i];
+  }
+
+  function fmtTime(ms) {
+    var d = new Date(ms);
+    var p = function (x) { return (x < 10 ? '0' : '') + x; };
+    return p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function setStatus(kind, label) {
+    dotEl.className = 'dot' + (kind ? ' ' + kind : '');
+    stateEl.textContent = label;
+  }
+
+  function contentUrl(id, inline) {
+    return API + '/items/' + encodeURIComponent(id) + '/content' + (inline ? '?inline=1' : '');
+  }
+
+  function errorMessage(xhrOrRes, bodyText) {
+    try {
+      var j = JSON.parse(bodyText);
+      if (j && j.error && j.error.message) { return j.error.message; }
+    } catch (e) { /* 본문이 JSON이 아니면 상태 코드로 대체 */ }
+    return '요청 실패 (' + xhrOrRes.status + ')';
+  }
+
+  /* ---------- 복사 ---------- */
+
+  function legacyCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    document.body.append(ta);
+    // 숨긴 요소는 선택되지 않으므로 잠시 화면 밖에 둔다
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(function () { return true; },
+        function () { return legacyCopy(text); });
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+
+  function flash(btn, label) {
+    var old = btn.textContent;
+    btn.textContent = label;
+    setTimeout(function () { btn.textContent = old; }, 1200);
+  }
+
+  function selectNode(node) {
+    var range = document.createRange();
+    range.selectNodeContents(node);
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  function loadBody(entry) {
+    if (entry.body !== null) { return Promise.resolve(entry.body); }
+    return fetch(contentUrl(entry.item.id)).then(function (r) {
+      if (!r.ok) { throw new Error('본문을 불러오지 못했습니다'); }
+      return r.text();
+    }).then(function (t) { entry.body = t; return t; });
+  }
+
+  function copyImage(item, btn) {
+    fetch(contentUrl(item.id, true)).then(function (r) { return r.blob(); })
+      .then(function (blob) { return createImageBitmap(blob); })
+      .then(function (bmp) {
+        var canvas = document.createElement('canvas');
+        canvas.width = bmp.width;
+        canvas.height = bmp.height;
+        canvas.getContext('2d').drawImage(bmp, 0, 0);
+        return new Promise(function (resolve, reject) {
+          canvas.toBlob(function (b) { b ? resolve(b) : reject(new Error('변환 실패')); }, 'image/png');
+        });
+      })
+      .then(function (png) {
+        return navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+      })
+      .then(function () { flash(btn, '복사됨'); },
+        function () { flash(btn, '실패'); });
+  }
+
+  /* ---------- 목록 렌더링 ---------- */
+
+  function sortedEntries() {
+    var now = Date.now();
+    return Array.from(entries.values())
+      .filter(function (e) { return e.item.expires_at > now; })
+      .sort(function (a, b) { return a.item.id < b.item.id ? 1 : (a.item.id > b.item.id ? -1 : 0); });
+  }
+
+  function render() {
+    var rows = sortedEntries();
+    var frag = document.createDocumentFragment();
+    if (rows.length === 0) {
+      frag.append(el('div', 'empty', '항목이 없습니다.'));
+    }
+    rows.forEach(function (e) { frag.append(renderItem(e)); });
+    listEl.replaceChildren(frag);
+    moreBtn.classList.toggle('hidden', nextBefore === null);
+  }
+
+  function renderItem(entry) {
+    var item = entry.item;
+    var card = el('article', 'card item');
+    var head = el('div', 'item-head');
+    var icon = el('span', 'icon', item.kind === 'text' ? '📝' : (item.kind === 'image' ? '🖼' : '📦'));
+    var body = el('div', 'body');
+    var actions = el('div', 'actions');
+
+    if (item.kind === 'text') {
+      var textEl = el('pre', 'text-body' + (entry.open ? ' open' : ''),
+        entry.open && entry.body !== null ? entry.body : (item.preview || ''));
+      body.append(textEl);
+      var truncated = new TextEncoder().encode(item.preview || '').length < item.size;
+      if (truncated) {
+        actions.append(button(entry.open ? '접기' : '펼치기', '', function () {
+          if (entry.open) { entry.open = false; render(); return; }
+          loadBody(entry).then(function () { entry.open = true; render(); },
+            function () { /* 실패하면 미리보기를 그대로 둔다 */ });
+        }));
+      }
+      actions.append(button('복사', '', function (ev) {
+        var btn = ev.currentTarget;
+        loadBody(entry).then(function (text) {
+          return copyText(text).then(function (ok) {
+            if (ok) { flash(btn, '복사됨'); return; }
+            // 자동 복사가 막히면 본문을 펼쳐 선택 상태로 두고 수동 복사를 안내한다
+            entry.open = true;
+            render();
+            var pre = listEl.querySelector('[data-id="' + item.id + '"] .text-body');
+            if (pre) { selectNode(pre); }
+          });
+        }).catch(function () { flash(btn, '실패'); });
+      }));
+    } else {
+      body.append(el('div', 'name', item.name || item.id));
+      if (item.kind === 'image' && item.size <= PREVIEW_LIMIT) {
+        var img = document.createElement('img');
+        img.className = 'thumb';
+        img.loading = 'lazy';
+        img.alt = item.name || '';
+        img.src = contentUrl(item.id, true);
+        body.append(img);
+      }
+      if (item.kind === 'image' && window.isSecureContext && navigator.clipboard && window.ClipboardItem) {
+        actions.append(button('복사', '', function (ev) { copyImage(item, ev.currentTarget); }));
+      }
+      var dl = el('a', 'btn', '받기');
+      dl.href = contentUrl(item.id);
+      dl.download = item.name || '';
+      actions.append(dl);
+    }
+
+    actions.append(button('삭제', 'danger', function () {
+      if (!window.confirm('이 항목을 삭제할까요?')) { return; }
+      fetch(API + '/items/' + encodeURIComponent(item.id), { method: 'DELETE' }).then(function (r) {
+        if (r.ok || r.status === 404) { entries.delete(item.id); render(); }
+      });
+    }));
+
+    body.append(el('div', 'meta', fmtTime(item.created_at) + ' · ' + fmtSize(item.size)));
+    head.append(icon, body);
+    card.append(head, actions);
+    card.dataset.id = item.id;
+    return card;
+  }
+
+  /* ---------- 목록 조회 ---------- */
+
+  function merge(items) {
+    items.forEach(function (it) {
+      var old = entries.get(it.id);
+      if (old) { old.item = it; } else { entries.set(it.id, { item: it, body: null, open: false }); }
+    });
+  }
+
+  function refresh() {
+    return fetch(API + '/items?limit=100').then(function (r) { return r.json(); }).then(function (j) {
+      var keep = new Map();
+      j.items.forEach(function (it) {
+        var old = entries.get(it.id);
+        keep.set(it.id, { item: it, body: old ? old.body : null, open: old ? old.open : false });
+      });
+      entries = keep;
+      nextBefore = j.next_before || null;
+      render();
+    }).catch(function () { /* 다음 연결·재조회 때 다시 시도한다 */ });
+  }
+
+  function loadMore() {
+    if (nextBefore === null) { return; }
+    moreBtn.disabled = true;
+    fetch(API + '/items?limit=100&before=' + encodeURIComponent(nextBefore))
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        merge(j.items);
+        nextBefore = j.next_before || null;
+        render();
+      })
+      .catch(function () { /* 버튼을 다시 눌러 재시도한다 */ })
+      .then(function () { moreBtn.disabled = false; });
+  }
+
+  /* ---------- SSE ---------- */
+
+  function connect() {
+    if (source) { source.close(); }
+    setStatus('', '연결 중');
+    source = new EventSource(API + '/events');
+    source.addEventListener('open', function () {
+      setStatus('on', '연결됨');
+      refresh(); // 연결 뒤에 목록을 다시 조회해 그 사이 놓친 변경을 메운다
+    });
+    source.addEventListener('error', function () { setStatus('off', '재연결 중'); });
+    source.addEventListener('added', function (ev) {
+      try { merge([JSON.parse(ev.data)]); render(); } catch (e) { refresh(); }
+    });
+    source.addEventListener('removed', function (ev) {
+      try { entries.delete(JSON.parse(ev.data).id); render(); } catch (e) { refresh(); }
+    });
+    source.addEventListener('resync', function () { refresh(); });
+  }
+
+  function disconnect() {
+    if (source) { source.close(); source = null; }
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { disconnect(); } else { connect(); }
+  });
+
+  /* ---------- 업로드 ---------- */
+
+  var queue = [];
+  var busy = false;
+
+  function enqueue(job) {
+    queue.push(job);
+    pump();
+  }
+
+  function pump() {
+    if (busy || queue.length === 0) { return; }
+    busy = true;
+    runJob(queue.shift()).then(function () { busy = false; pump(); });
+  }
+
+  function runJob(job) {
+    return new Promise(function (resolve) {
+      var row = el('div', 'upload');
+      var body = el('div', 'body grow');
+      var label = el('div', 'name', job.label);
+      var prog = el('div', 'progress');
+      var bar = el('div', 'bar');
+      prog.append(bar);
+      var msg = el('div', 'err');
+      body.append(label, prog, msg);
+      var xhr = new XMLHttpRequest();
+      var cancel = button('취소', '', function () { xhr.abort(); });
+      row.append(body, cancel);
+      uploadsEl.append(row);
+
+      var finish = function (errText) {
+        cancel.remove();
+        if (!errText) { row.remove(); resolve(); return; }
+        prog.remove();
+        msg.textContent = errText;
+        row.append(button('닫기', '', function () { row.remove(); }));
+        resolve();
+      };
+
+      // 필드 순서는 kind -> name -> content 여야 한다
+      var form = new FormData();
+      form.append('kind', job.kind);
+      if (job.name) { form.append('name', job.name); }
+      form.append('content', job.blob);
+
+      xhr.open('POST', API + '/items');
+      xhr.upload.addEventListener('progress', function (ev) {
+        if (ev.lengthComputable) { bar.style.width = Math.round(ev.loaded / ev.total * 100) + '%'; }
+      });
+      xhr.addEventListener('load', function () {
+        finish(xhr.status === 201 ? '' : errorMessage(xhr, xhr.responseText));
+      });
+      xhr.addEventListener('error', function () { finish('네트워크 오류'); });
+      xhr.addEventListener('abort', function () { finish('취소됨'); });
+      xhr.send(form);
+    });
+  }
+
+  function uploadFile(file, named) {
+    enqueue({ kind: 'file', name: named ? file.name : '', blob: file, label: file.name || '붙여넣은 이미지' });
+  }
+
+  function sendText() {
+    var text = inputEl.value;
+    if (text === '') { return; }
+    enqueue({ kind: 'text', name: '', blob: new Blob([text], { type: 'text/plain' }), label: '텍스트' });
+    inputEl.value = '';
+  }
+
+  sendBtn.addEventListener('click', sendText);
+  inputEl.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); sendText(); }
+  });
+
+  $('pick').addEventListener('click', function () { $('picker').click(); });
+  $('picker').addEventListener('change', function (ev) {
+    Array.from(ev.target.files).forEach(function (f) { uploadFile(f, true); });
+    ev.target.value = '';
+  });
+
+  // 붙여넣은 이미지는 이름 없이 올려 서버가 파일명을 부여하게 한다
+  document.addEventListener('paste', function (ev) {
+    var files = ev.clipboardData ? Array.from(ev.clipboardData.files) : [];
+    var images = files.filter(function (f) { return f.type.indexOf('image/') === 0; });
+    if (images.length === 0) { return; }
+    ev.preventDefault();
+    images.forEach(function (f) { uploadFile(f, false); });
+  });
+
+  /* ---------- 드래그 앤 드롭 ---------- */
+
+  var overlay = $('overlay');
+  var dragDepth = 0;
+
+  function hasFiles(ev) {
+    return ev.dataTransfer && Array.from(ev.dataTransfer.types || []).indexOf('Files') >= 0;
+  }
+
+  document.addEventListener('dragenter', function (ev) {
+    if (!hasFiles(ev)) { return; }
+    dragDepth++;
+    overlay.classList.add('on');
+  });
+  document.addEventListener('dragleave', function (ev) {
+    if (!hasFiles(ev)) { return; }
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) { overlay.classList.remove('on'); }
+  });
+  document.addEventListener('dragover', function (ev) {
+    if (hasFiles(ev)) { ev.preventDefault(); }
+  });
+  document.addEventListener('drop', function (ev) {
+    if (!hasFiles(ev)) { return; }
+    ev.preventDefault();
+    dragDepth = 0;
+    overlay.classList.remove('on');
+    Array.from(ev.dataTransfer.files).forEach(function (f) { uploadFile(f, true); });
+  });
+
+  /* ---------- 만료 타이머 ---------- */
+
+  setInterval(function () {
+    var now = Date.now();
+    var expired = false;
+    entries.forEach(function (e, id) {
+      if (e.item.expires_at <= now) { entries.delete(id); expired = true; }
+    });
+    if (expired) { render(); }
+  }, 1000);
+
+  moreBtn.addEventListener('click', loadMore);
+
+  render();
+  connect();
+})();
+</script>
+</body>
+</html>

@@ -14,8 +14,23 @@ Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 �
 - **형태**: 바이너리 하나(`vectio`)가 서버(`serve`)와 CLI 클라이언트(`push`/`pull`/`list`)를 겸한다.
 - **클립보드**: 텍스트와 이미지를 명시적으로 올리고 받는다. OS 클립보드 자동 동기화는 하지 않는다.
 - **실행 환경**: 서버는 우분투 서버에서 systemd로 상주한다. 클라이언트(CLI·웹)는 macOS, Windows, 우분투 서버를 모두 지원한다.
-- **현재 상태**: 설계 단계. 아직 소스 코드가 없다. 세부 설계는
+- **현재 상태**: 구현 완료. 로컬 검증(macOS, Docker `rust:1.89`)은 통과했고 실제 환경 항목은 README의 "검증 현황"에 미확인으로 기록했다. 세부 설계는
   [설계 문서](docs/superpowers/specs/2026-12-01-vectio-design.md)를 따르고, 거기에 없는 사용자 결정은 확인 후 반영한다.
+
+## 문서 구성
+
+| 문서 | 내용 |
+|---|---|
+| [`README.md`](README.md) | 소개·기능·동작 구조, 설치 가이드 안내, 웹 UI·CLI 사용법, 기술 스택, 보안, 검증 현황 |
+| [`SETUP.md`](SETUP.md) | 설치 가이드: 준비물, 우분투 서버 설치·systemd 등록, 다른 기기 접속, CLI 설치, 서버 설정·갱신, HTTPS, 문제 해결 |
+| `CLAUDE.md` | 이 파일. 스택·아키텍처·구현 규칙·로컬 검증 |
+| [설계 문서](docs/superpowers/specs/2026-12-01-vectio-design.md) | 승인된 세부 설계 |
+
+- 설치·배포 절차(명령, 기본 포트, `deploy/` 스크립트 동작, 문제 해결)가 바뀌면 `SETUP.md`를 고친다.
+  사용법(명령 옵션, 웹 UI 동작)이 바뀌면 `README.md`를 고친다. 두 문서에 같은 내용을 중복해 쓰지 않고 링크로 잇는다.
+- `SETUP.md`의 명령은 그대로 복사해 실행해도 성공해야 한다. 고쳐 써야 하는 자리표시자를 남기지 않고,
+  환경마다 다른 값(호스트 이름, Tailscale IP, 포트)은 명령 안에서 읽어 온다.
+- 검증 현황이 바뀌면 `README.md`의 "검증 현황" 날짜와 항목을 갱신한다.
 
 ## 기술 스택 (확정)
 
@@ -37,7 +52,7 @@ Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 �
 | `tempfile` | — | CLI 다운로드 임시 파일, 테스트 임시 디렉터리 |
 
 `Cargo.toml` 의존성 기준(2026-12-01에 `cargo check`로 macOS arm64에서 컴파일을 확인.
-Windows·Linux 빌드는 미검증):
+Linux 빌드는 Docker `rust:1.89`에서 확인, Windows 빌드는 미검증):
 
 ```toml
 [dependencies]
@@ -69,11 +84,11 @@ uuid = { version = "1.29.3", features = ["v4", "v7"] }
 ### 서버
 
 ```bash
-vectio serve --bind "$(tailscale ip -4):8080" --ttl 24h --allow-host ubuntu-server
+vectio serve --bind "$(tailscale ip -4):18080" --ttl 24h --allow-host ubuntu-server
 ```
 
 - `--bind`는 여러 번 지정할 수 있다. 기본 구성은 Tailscale IPv4 주소 하나이며, HTTPS 구성에서는 루프백을 추가한다.
-- `--bind`는 Tailscale IPv4 주소와 포트, `--ttl`은 항목 만료 시간이다. 포트 8080, 만료 24시간을 기준 구성으로 한다.
+- `--bind`는 Tailscale IPv4 주소와 포트, `--ttl`은 항목 만료 시간이다. 포트 18080, 만료 24시간을 기준 구성으로 한다.
 - `--allow-host`는 `Host` 헤더로 허용할 MagicDNS 이름이다. 여러 번 지정할 수 있고, 바인딩한 주소는 항상 허용한다.
   짧은 이름과 전체 이름(`ubuntu-server.<tailnet>.ts.net`)은 서로 다른 값이므로 쓰는 이름을 모두 등록한다.
 - 바인딩은 IP로, 접속은 MagicDNS 이름으로 한다.
@@ -86,17 +101,17 @@ vectio serve --bind "$(tailscale ip -4):8080" --ttl 24h --allow-host ubuntu-serv
 HTTP 직접 접속을 유지하면서 `tailscale serve`로 HTTPS를 함께 제공한다. TLS는 Tailscale이 종료하고 Vectio는 TLS를 구현하지 않는다.
 
 ```
-vectio serve --bind "$(tailscale ip -4):8080" --bind 127.0.0.1:8080 --ttl 24h --allow-host ubuntu-server --allow-host ubuntu-server.<tailnet>.ts.net
+vectio serve --bind "$(tailscale ip -4):18080" --bind 127.0.0.1:18080 --ttl 24h --allow-host ubuntu-server --allow-host ubuntu-server.<tailnet>.ts.net
 ```
 
 ```bash
-sudo tailscale serve --bg 8080
+sudo tailscale serve --bg 18080
 ```
 
 - Tailscale 문서상 프록시 대상은 `http://127.0.0.1`만 지원하므로 루프백 바인딩이 필요하다.
 - 접속 주소는 `https://ubuntu-server.<tailnet>.ts.net`이다. 인증서는 전체 이름에만 유효하므로 짧은 이름으로는 HTTPS에
   접속할 수 없다. CLI도 `VECTIO_URL`에 이 주소를 쓸 수 있다.
-- `--bg`로 등록하면 재부팅 후에도 유지된다. 해제는 `sudo tailscale serve --https=443 8080 off`로 한다.
+- `--bg`로 등록하면 재부팅 후에도 유지된다. 해제는 `sudo tailscale serve --https=443 18080 off`로 한다.
 - 사전 조건: Tailscale 관리 콘솔 DNS 페이지에서 MagicDNS와 HTTPS Certificates를 켠다.
 - **HTTPS 인증서를 발급하면 서버 이름과 tailnet DNS 이름이 공개 Certificate Transparency 로그에 남는다.**
   되돌릴 수 없으므로 기기 이름에 민감한 정보가 있으면 먼저 이름을 바꾼다.
@@ -105,7 +120,7 @@ sudo tailscale serve --bg 8080
 
 ### CLI
 
-서버 주소는 환경변수 `VECTIO_URL`로 지정한다. IP보다 **MagicDNS 이름**(예: `http://ubuntu-server:8080`)을 기본으로 안내한다.
+서버 주소는 환경변수 `VECTIO_URL`로 지정한다. IP보다 **MagicDNS 이름**(예: `http://ubuntu-server:18080`)을 기본으로 안내한다.
 IP가 바뀌어도 유효하고 입력하기 쉽다. 호스트명은 환경마다 다르므로 바이너리에 하드코딩하지 않는다.
 
 | 명령 | 동작 |
@@ -118,6 +133,7 @@ IP가 바뀌어도 유효하고 입력하기 쉽다. 호스트명은 환경마�
 | `vectio pull --clipboard` | 가장 최근 텍스트 또는 이미지 항목을 OS 클립보드에 넣기 |
 | `vectio pull` | **가장 최근 텍스트** 항목을 `stdout`으로 출력 |
 | `vectio list` | 항목 목록 출력 |
+| `vectio share <파일>...` / `vectio <파일>` | 화면 없이 업로드 후 OS 알림으로 결과 표시(`VECTIO_NO_NOTIFY`로 끔). `deploy/windows-sendto.ps1`·`deploy/macos-share.sh`가 연결 |
 | `vectio pull --file build.tar.gz` | 이름으로 파일을 내려받기 |
 
 - **`stdin` 자동 감지**: `std::io::IsTerminal`로 판별한다. 우선순위는 ① `--clipboard` ② 위치 인자 ③ `stdin` 순이다.
@@ -150,18 +166,20 @@ IP가 바뀌어도 유효하고 입력하기 쉽다. 호스트명은 환경마�
 ```
 
 - **업로드**: `multipart` 필드를 `StreamReader` + `tokio::io::copy`로 임시 파일에 청크 단위로 쓰고, 완료 후 같은 파일시스템 안에서 `rename`한다.
-- **HTTPS(선택)**: 브라우저 → `tailscale serve`(TLS 종료) → `127.0.0.1:8080`.
+- **HTTPS(선택)**: 브라우저 → `tailscale serve`(TLS 종료) → `127.0.0.1:18080`.
 - **다운로드**: `tokio::fs::File` → `ReaderStream` → `axum::body::Body::from_stream`.
 - **실시간 알림**: 항목이 추가·삭제되면 SSE로 접속 중인 브라우저에 알린다.
 - **만료 정리**: 백그라운드 태스크가 주기적으로 만료 항목을 삭제한다.
 
-### 예정 디렉터리 구조
+### 디렉터리 구조
 
 ```
 Vectio/
 ├── Cargo.toml
+├── README.md           # 소개·사용법
+├── SETUP.md            # 설치 가이드
 ├── assets/index.html   # rust-embed로 포함되는 웹 UI
-├── deploy/             # systemd 유닛, 실행 스크립트, vectio.env.example
+├── deploy/             # install.sh, serve.sh, vectio.service.in, vectio.env.example
 ├── docs/               # 설계 문서
 ├── src/
 │   ├── main.rs         # clap 진입점, 서브커맨드 분기
@@ -196,7 +214,7 @@ Vectio/
 ### 웹 UI
 
 - **`navigator.clipboard`는 보안 컨텍스트(HTTPS 또는 `localhost`)에서만 동작한다.** HTTP 접속 주소인
-  `http://ubuntu-server:8080`이나 `http://100.x.y.z:8080`에서는 쓸 수 없다.
+  `http://ubuntu-server:18080`이나 `http://100.x.y.z:18080`에서는 쓸 수 없다.
   텍스트 원클릭 복사는 `navigator.clipboard`가 있으면 사용하고, 없으면 클릭 핸들러 안에서
   임시 `textarea` 선택 + `document.execCommand('copy')`로 처리한다. 둘 다 실패하면 텍스트를 선택 상태로 만들어
   수동 복사를 안내한다. 실제 HTTP 주소와 모바일 브라우저에서 반드시 확인한다.
@@ -220,7 +238,8 @@ Vectio/
 ### 크로스 플랫폼
 
 - 내려받을 때 파일명을 현재 OS에 맞게 정리한다. Windows는 금지 문자(`<>:"/\|?*`)와 제어 문자,
-  예약 이름(`CON`, `NUL`, `COM1` 등), 끝의 점·공백을 처리한다.
+  예약 이름(`CON`, `NUL`, `COM1` 등), 끝의 점·공백을 처리한다. 모든 OS에서 공백은 `_`로 바꿔 셸에서 따옴표 없이 쓸 수 있게 한다
+  (`Tab 1 widget.png` → `Tab_1_widget.png`). 허브에 저장된 이름은 바꾸지 않는다.
 - 파일명은 업로드 시 **NFC로 정규화**해 저장하고, `pull --file` 검색어도 NFC로 정규화해 비교한다.
 - Windows는 다른 프로세스가 열고 있는 파일을 덮어쓰거나 이동하지 못할 수 있다. 자체 핸들은 먼저 닫고 실패를 오류로 알린다.
 - Windows PowerShell 5.1의 파이프는 바이너리를 보존하지 않고 한글도 깨질 수 있다. Windows 안내는
@@ -232,14 +251,18 @@ Vectio/
 
 - 유닛과 실행 스크립트, 환경 파일은 `deploy/`에 둔다. 환경 파일은 `vectio.env`(gitignore)와 `vectio.env.example`로 관리하고
   `/etc/` 아래에 설정 파일을 만들지 않는다.
-- `sudo systemctl enable --now <저장소 절대 경로>/Vectio/deploy/vectio.service`로 등록한다.
-  `/etc/systemd/system`에는 systemd가 만드는 심볼릭 링크만 생긴다.
+- 유닛은 템플릿 `deploy/vectio.service.in`에서 `deploy/install.sh`가 사용자·경로를 채워 `deploy/vectio.service`(gitignore)로 만들고
+  `sudo systemctl enable --now <저장소 절대 경로>/Vectio/deploy/vectio.service`로 등록한다(`--render`는 파일만 생성).
+  `/etc/systemd/system`에는 systemd가 만드는 심볼릭 링크만 생긴다. `install.sh`는 root 실행과 공백·특수문자가 든 경로를 거부한다.
 - `tailscale serve` 설정은 `tailscaled`가 보관하므로 유닛에 넣지 않고 설치 절차에서 한 번 실행한다.
 - `ExecStart`는 셸 치환(`$(...)`)을 하지 않으므로 `deploy/serve.sh`에서 Tailscale IP를 구해 실행한다.
   `tailscale ip -4`가 실패하면 스크립트도 실패해야 한다.
 - `After=network-online.target tailscaled.service`와 `Wants=network-online.target tailscaled.service`를 지정한다.
   부팅 직후에는 Tailscale IP가 아직 없을 수 있으므로 `Restart=on-failure`, `RestartSec=5`로 재시도한다.
 - root가 아닌 전용 또는 일반 사용자로 실행한다. `serve`는 `SIGTERM`에 정상 종료하고 로그는 표준 출력으로 남긴다(journald 수집).
+- 유닛은 `ProtectSystem=strict` 등으로 격리하고 데이터 디렉터리만 `ReadWritePaths=`로 연다. `install.sh`가 `vectio.env`의
+  `VECTIO_DATA_DIR`로 이 값을 채우고 디렉터리를 미리 만든다. `RestrictAddressFamilies`에서 `AF_UNIX`를 빼지 않는다
+  (`tailscale ip -4`가 tailscaled 소켓을 쓴다).
 
 ### Rust 코드 스타일
 
@@ -270,13 +293,15 @@ Tailscale이 네트워크 경계와 전송 암호화를 담당하지만, 그것�
 - 웹 UI는 파일명·클립보드 텍스트를 `textContent`로 출력한다. `innerHTML`에 넣지 않는다.
 - tailnet 안의 브라우저를 경유하는 공격(CSRF, DNS 리바인딩)에 대비해 `Host`와 상태 변경 요청의 `Origin`을 검증하고,
   CORS를 전체 허용하지 않는다. `Host`는 바인딩한 주소와 `--allow-host` 목록만 허용한다.
+  `Origin` 없는 상태 변경 요청은 `Sec-Fetch-Site`가 있으면 `same-origin`·`none`만 허용한다.
+- 오래 유지되는 연결(SSE)은 동시 구독 수 상한(`MAX_SUBSCRIBERS`)을 둔다.
 - 최대 파일 크기와 총 저장 용량 상한을 둔다.
 - **클립보드에는 비밀번호·토큰이 들어올 수 있다.** 클립보드·파일 내용을 로그에 남기지 않는다.
 - 비밀값은 저장소 안의 gitignore된 `.env`로 관리하고 `.env.example`을 함께 둔다.
 
 ## 로컬 검증
 
-CI/CD가 없으므로 머지 전 `Vectio/`에서 아래를 모두 통과시킨다(`Cargo.toml` 생성 이후).
+CI/CD가 없으므로 머지 전 `Vectio/`에서 아래를 모두 통과시킨다.
 
 ```bash
 cargo fmt --check
@@ -299,6 +324,7 @@ cargo build --release
   이미지 시그니처 판별, 허용되지 않은 `Host`·`Origin` 거부, NFD 한글 파일명, Windows 예약 파일명,
   `push` 인자의 파일/텍스트 판별, `pull` 출력의 원본 일치(바이트 단위).
 - 테스트가 Tailscale 설치나 로그인 상태에 의존하지 않게 한다.
+- `tests/deploy.rs`는 `install.sh`가 root 실행을 거부하므로 root가 아닌 사용자로 실행해야 통과한다(Docker에서도 마찬가지).
 - OS 클립보드는 트레이트로 분리해 디스플레이 없는 환경에서도 테스트가 통과하게 한다.
 - 한 OS에서의 통과로 다른 OS를 검증했다고 보지 않는다. 릴리스 전 macOS, Windows, 우분투에서 각각 네이티브로
   빌드·테스트하고 `--clipboard`는 macOS와 Windows에서 실제로 확인한다.

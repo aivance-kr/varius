@@ -115,9 +115,12 @@ data/
 | 422 | `INVALID_TEXT` |
 | 507 | `STORAGE_FULL`(전체 상한 초과, 디스크 부족) |
 | 500 | `INTERNAL_ERROR`(상세는 응답에 넣지 않음) |
+| 503 | `TOO_MANY_SUBSCRIBERS`(SSE 동시 구독 64개 초과) |
 
 **SSE**: `added`(항목 메타데이터), `removed`(ID), `resync`(수신이 밀려 목록 재조회 필요).
 15초마다 keep-alive를 보낸다. 클라이언트는 연결·재연결 시 목록을 다시 조회한다.
+동시 구독은 64개까지 받고 넘으면 503 `TOO_MANY_SUBSCRIBERS`로 거부한다(연결이 쌓여 파일 디스크립터·메모리가 고갈되지 않게).
+구독이 끝나면 자리를 돌려준다.
 
 ## 6. 서버
 
@@ -143,7 +146,9 @@ vectio serve --bind <주소:포트>... [--ttl 24h] [--allow-host <이름>]... [-
 - **Host**: 바인딩 주소는 포트까지 일치해야 하고, `--allow-host` 이름은 포트가 없거나 바인딩 포트여야 한다.
   대소문자와 끝의 점은 무시한다. 루프백 바인딩이면 `localhost`도 허용한다.
 - **Origin**: `POST`/`DELETE`에 있으면 허용된 Host의 `http` 주소이거나, `--allow-host` 이름의 기본 포트 `https` 주소여야 한다.
-  없으면 CLI로 보고 허용하고 `null`은 거부한다. CORS 헤더는 보내지 않는다.
+  없으면 CLI로 보고 허용하고 `null`은 거부한다. 다만 `Origin` 없이 `Sec-Fetch-Site`가 있으면 값이 정확히 하나이고
+  `same-origin` 또는 `none`이어야 한다(`cross-site`·`same-site` 등은 `ORIGIN_NOT_ALLOWED`). CLI(reqwest)는 이 헤더를 보내지 않는다.
+  CORS 헤더는 보내지 않는다.
 - **헤더**: 모든 응답에 `nosniff`, `Referrer-Policy: no-referrer`, `frame-ancestors 'none'`을 적용한다.
   UI의 CSP는 `default-src 'none'`에서 시작해 필요한 것만 허용하고 인라인 스크립트·스타일은 요청별 nonce를 쓴다.
   `base-uri 'none'`과 `form-action 'none'`도 지정한다. 원본 응답에는 `Content-Security-Policy: sandbox`,
@@ -215,11 +220,19 @@ deploy/
 - 서버의 저장소에서 `cargo build --release` 후 `deploy/install.sh`를 저장소 소유 사용자로 실행한다.
   스크립트는 절대 경로와 현재 사용자로 유닛을 만들고 `sudo systemctl enable --now <절대 경로>`를 실행한다.
   root로 실행하거나 경로에 공백·`%`가 있으면 중단한다.
-- `vectio.env`가 없어도 동작한다. 포트 8080, TTL 24h, 허용 이름은 `hostname` 값, 데이터는 `Vectio/data/`(gitignore)다.
+- `vectio.env`가 없어도 동작한다. 포트 18080, TTL 24h, 허용 이름은 `hostname` 값, 데이터는 `Vectio/data/`(gitignore)다.
   `serve.sh`가 직접 환경 파일을 읽으므로 수동 실행과 systemd 실행 결과가 같다.
-- 갱신은 `git pull`, `cargo build --release`, `sudo systemctl restart vectio` 순으로 한다.
-- HTTPS는 `vectio.env`에서 루프백 바인딩과 전체 MagicDNS 이름을 추가하고 `sudo tailscale serve --bg 8080`을 실행한다.
+- 갱신은 `git pull`, `cargo build --release`, `deploy/install.sh`(유닛 재생성), `sudo systemctl daemon-reload`, `sudo systemctl restart vectio` 순으로 한다.
+- HTTPS는 `vectio.env`에서 루프백 바인딩과 전체 MagicDNS 이름을 추가하고 `sudo tailscale serve --bg 18080`을 실행한다.
 - 유닛은 `tailscaled.service` 이후 시작하고 `Restart=on-failure`, `RestartSec=5`, `UMask=0077`, `NoNewPrivileges=true`를 둔다.
+- 격리: `ProtectSystem=strict`, `ProtectHome=read-only`로 파일시스템을 읽기 전용으로 두고 데이터 디렉터리만 `ReadWritePaths=`로 연다.
+  `PrivateTmp`, `PrivateDevices`, `ProtectKernelTunables`, `ProtectKernelModules`, `ProtectKernelLogs`, `ProtectControlGroups`,
+  `RestrictNamespaces`, `RestrictSUIDSGID`, `LockPersonality`를 켜고 `RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX`로 제한한다
+  (`tailscale ip -4`가 tailscaled 유닉스 소켓을 쓰므로 `AF_UNIX`가 필요하다).
+- `install.sh`는 `vectio.env`를 먼저 읽어 `serve.sh`와 같은 규칙으로 데이터 디렉터리를 구해 `ReadWritePaths=`에 넣고,
+  등록 전에 그 디렉터리를 권한 700으로 만든다(`ReadWritePaths=` 경로가 없으면 서비스가 시작되지 않는다).
+  `VECTIO_DATA_DIR`를 바꾸거나 유닛 템플릿이 바뀌면 `install.sh`를 다시 실행하고 `sudo systemctl daemon-reload`,
+  `sudo systemctl restart vectio`를 한다.
 
 ## 10. 추가 의존성
 

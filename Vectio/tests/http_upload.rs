@@ -252,7 +252,7 @@ async fn 여러_주소에_바인딩() {
     assert!(addrs.iter().all(|a| a.port() != 0));
     let task = tokio::spawn(server.run(std::future::pending()));
     for addr in addrs {
-        let r = client().get(format!("http://{addr}/")).send().await;
+        let r = client().get(format!("http://{addr}/없는경로")).send().await;
         assert_eq!(r.unwrap().status(), 404);
     }
     task.abort();

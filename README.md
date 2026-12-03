@@ -23,7 +23,8 @@ Codex에서는 [`AGENTS.md`](AGENTS.md), Claude Code에서는 [`CLAUDE.md`](CLAU
 | [`rtic/`](rtic/) | Realtime Intercom — 외부 공중 인터넷 클라이언트와 자택 리눅스 서버 간 음성을 실시간으로 주고받는 WebRTC 기반 **양방향** 인터콤 시스템(클라이언트 → 자택 스피커, 자택 마이크 → 클라이언트) |
 | [`Iter/`](Iter/) | Google Photos GPS 동선 시각화 — Google Takeout 사진 zip·기기 위치기록(Timeline.json)에서 GPS를 추출해 지도에 날짜별 이동 동선으로 시각화하고, 시간표·여행 단위 통계·공유 기능을 제공. [실제 운영 서비스](https://iter.aivance.kr/) |
 | [`Pagus/`](Pagus/) | 파주 인근 로컬 맛집 지도 — Kakao 지도·검색으로 공개 맛집을 찾고, 맛집 상세·사진·방문 후기·문의와 운영자 관리 기능을 제공. [실제 운영 서비스](https://pagus.aivance.kr) |
-| [`Vectio/`](Vectio/) | Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 초고속 공유하는 Rust 기반 셀프호스팅 허브(설계 단계) |
+| [`Torrefactio/`](Torrefactio/) | 로스팅 기록 정리 — 네이버 MYBOX에 동기화한 Artisan 로스팅 로그(`.alog`)를 읽어 날짜·생두·투입량·로스팅 분석값을 CSV·Google 시트로 정리하는 Python CLI |
+| [`Vectio/`](Vectio/) | Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 초고속 공유하는 Rust 기반 셀프호스팅 허브 |
 
 > `Muscus`(선충 신경망 기반 고양이 장난감)는 2026-11-26 독립 저장소 [aivance-kr/Muscus](https://github.com/aivance-kr/Muscus)로 이전했다.
 
@@ -37,4 +38,5 @@ Codex에서는 [`AGENTS.md`](AGENTS.md), Claude Code에서는 [`CLAUDE.md`](CLAU
 | `rtic/` | [`AGENTS.md`](rtic/AGENTS.md) | [`CLAUDE.md`](rtic/CLAUDE.md) | [`README.md`](rtic/README.md) |
 | `Iter/` | [`AGENTS.md`](Iter/AGENTS.md) | [`CLAUDE.md`](Iter/CLAUDE.md) | [`README.md`](Iter/README.md) |
 | `Pagus/` | [`AGENTS.md`](Pagus/AGENTS.md) | [`CLAUDE.md`](Pagus/CLAUDE.md) | [`README.md`](Pagus/README.md), [`SETUP.md`](Pagus/SETUP.md) |
-| `Vectio/` | — | [`CLAUDE.md`](Vectio/CLAUDE.md) | [`README.md`](Vectio/README.md) |
+| `Torrefactio/` | — | [`CLAUDE.md`](Torrefactio/CLAUDE.md) | [`README.md`](Torrefactio/README.md) |
+| `Vectio/` | — | [`CLAUDE.md`](Vectio/CLAUDE.md) | [`README.md`](Vectio/README.md), [`SETUP.md`](Vectio/SETUP.md) |
