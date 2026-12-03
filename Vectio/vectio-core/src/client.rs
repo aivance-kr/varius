@@ -1,6 +1,6 @@
 //! 허브 HTTP 클라이언트: 목록 조회, 업로드, 원본 내려받기, 삭제, SSE 구독.
 
-use std::{env, time::Duration};
+use std::{env, path::Path, time::Duration};
 
 use futures_util::{Stream, StreamExt, stream};
 use reqwest::{
@@ -14,6 +14,7 @@ use crate::{
     Error,
     model::{ErrorBody, Item, ItemList, Kind},
     names::display_safe,
+    settings,
 };
 
 /// 허브 주소를 담는 환경변수.
@@ -43,14 +44,30 @@ pub enum Event {
 }
 
 impl Client {
-    /// 환경변수 `VECTIO_URL`의 허브에 접속한다.
+    /// 환경변수 `VECTIO_URL`의 허브에 접속한다. 없으면 데스크톱 앱 설정 파일의 주소를 쓴다.
+    ///
+    /// 터미널에서 지정한 `VECTIO_URL`이 우선이다. 앱을 설치하고 주소를 입력했다면 환경변수 없이도 동작한다.
     pub fn from_env() -> Result<Self, Error> {
+        Self::from_env_or(settings::settings_path().as_deref())
+    }
+
+    /// 앱 설정 파일 경로를 받는 [`Client::from_env`](`None`이면 설정 파일을 보지 않는다).
+    fn from_env_or(settings_path: Option<&Path>) -> Result<Self, Error> {
         match env::var(URL_ENV) {
             Ok(base) if !base.is_empty() => Self::new(&base),
             Err(env::VarError::NotUnicode(_)) => Err(invalid_url()),
-            Ok(_) | Err(env::VarError::NotPresent) => Err(Error::new(format!(
-                "허브 주소가 없습니다. {URL_ENV}을 설정하세요 (예: {URL_ENV}=http://martin-server:18080)"
-            ))),
+            Ok(_) | Err(env::VarError::NotPresent) => {
+                let saved = match settings_path {
+                    Some(path) => settings::saved_server(path)?,
+                    None => None,
+                };
+                match saved {
+                    Some(url) => Self::new(url.as_str()),
+                    None => Err(Error::new(format!(
+                        "허브 주소가 없습니다. 데스크톱 앱에서 주소를 입력하거나 {URL_ENV}을 설정하세요 (예: {URL_ENV}=http://martin-server:18080)"
+                    ))),
+                }
+            }
         }
     }
 

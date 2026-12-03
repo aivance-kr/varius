@@ -10,15 +10,15 @@ Vectio 서버를 우분투에 설치해 상주시키고, 다른 기기에서 접
 2. 우분투 서버에 Vectio를 설치하고 systemd로 상주시킵니다.
 3. 다른 기기에서는 브라우저로 서버 주소에 접속합니다.
 
-터미널 명령(`vectio push`/`pull`)과 Mac·Windows 데스크톱 앱은 선택 기능입니다. 필요할 때만 [CLI 설치 (선택)](#3-cli-설치-선택),
-[데스크톱 앱 설치 (선택)](#5-데스크톱-앱-설치-선택)를 보세요.
+Mac·Windows 데스크톱 앱(터미널 명령 `vectio`와 우클릭 공유 포함)은 선택 기능입니다. 필요할 때만
+[Mac·Windows 앱 설치 (선택)](#3-macwindows-앱-설치-선택)를 보세요. 서버 터미널에서 명령만 쓰려면 [CLI만 설치 (선택)](#4-cli만-설치-선택)를 봅니다.
 
 ## 준비물
 
 - **우분투 서버**: Rust 1.89 이상과 Cargo(현재 의존성 조합이 요구하는 최소 버전), C 컴파일러, Tailscale
 - **다른 기기(Windows·Mac·Android)**: Tailscale 앱과 브라우저만 있으면 됩니다(Rust 불필요)
 - 모든 기기가 같은 tailnet에 로그인되어 있고 MagicDNS가 켜져 있어야 합니다
-- CLI나 데스크톱 앱을 쓰는 기기만 Rust가 추가로 필요합니다([CLI 설치 (선택)](#3-cli-설치-선택), [데스크톱 앱 설치 (선택)](#5-데스크톱-앱-설치-선택))
+- 데스크톱 앱이나 CLI를 쓰는 기기만 Rust가 추가로 필요합니다([Mac·Windows 앱 설치 (선택)](#3-macwindows-앱-설치-선택), [CLI만 설치 (선택)](#4-cli만-설치-선택))
 
 ## 0. 사전 준비
 
@@ -150,10 +150,100 @@ IP 주소:   http://100.101.102.103:18080
 
 웹 UI 쓰는 법은 [`README.md`의 웹 UI 사용](README.md#웹-ui-사용)을 보세요.
 
-## 3. CLI 설치 (선택)
+## 3. Mac·Windows 앱 설치 (선택)
 
-브라우저만 쓸 거면 이 절은 건너뜁니다. 터미널에서 파이프로 로그를 보내거나, 스크립트로 자동 전송하거나,
-HTTP 주소에서 이미지를 OS 클립보드로 바로 받고 싶을 때만 씁니다.
+**명령 하나로 데스크톱 앱, 터미널 명령(`vectio`), 우클릭 공유가 함께 설치됩니다.** 허브 주소도 앱에서 한 번만 입력하면
+CLI와 우클릭 공유가 같은 주소를 씁니다(`VECTIO_URL` 등록 불필요).
+
+| 함께 설치되는 것 | Windows | macOS |
+|---|---|---|
+| 데스크톱 앱 | 시작 메뉴 **Vectio**. 트레이 상주, `Alt+V` | `응용 프로그램`의 **Vectio**. 메뉴 막대 상주, `Option+V` |
+| CLI `vectio` | 설치 폴더가 사용자 PATH에 추가됨 | `~/.local/bin/vectio` 링크(필요하면 `~/.zprofile`에 PATH 추가) |
+| 우클릭 공유 | 파일 우클릭 > 추가 옵션 > 보내기 > **Vectio로 공유** | 파일 우클릭 > 빠른 동작 > **Vectio로 공유** |
+
+기능은 [`README.md`의 데스크톱 앱](README.md#데스크톱-앱-macoswindows)을 보세요. 소스에서 빌드하므로 처음 빌드는 수 분 이상 걸립니다.
+
+**Mac**
+
+1. 터미널에서 Xcode 명령행 도구와 Rust를 설치합니다(이미 있으면 건너뜁니다).
+
+   ```bash
+   xcode-select --install
+   ```
+
+   ```bash
+   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y && . "$HOME/.cargo/env"
+   ```
+
+2. 소스를 받습니다. 이미 받아 둔 소스가 있으면 이 단계 대신 `git -C ~/varius pull`을 실행합니다.
+
+   ```bash
+   git clone https://github.com/aivance-kr/varius.git ~/varius
+   ```
+
+3. 빌드하고 설치합니다. 스크립트가 CLI와 앱을 빌드해 `/Applications/Vectio.app`을 교체하고(실행 중인 앱은 끝냄) 앱을 실행합니다.
+
+   ```bash
+   sh ~/varius/Vectio/deploy/build-desktop.sh
+   ```
+
+4. 앱이 뜨면 알림 허용 창은 허용하고, 허브 주소에 1절 6)단계의 짧은 이름 주소(예: `http://martin-server:18080`)를 넣어 **연결**을 누릅니다.
+   앱이 실행될 때 CLI 링크와 빠른 동작을 등록합니다.
+
+**Windows PC**
+
+Tailscale이 켜진 상태에서 PowerShell로 진행합니다.
+
+1. [Git for Windows](https://git-scm.com/download/win)를 설치합니다.
+2. [rustup-init.exe](https://rustup.rs)를 실행합니다. Visual Studio Build Tools 설치를 안내하면 **"C++를 사용한 데스크톱 개발"** 워크로드를 선택해 설치하고, 이후 기본값(`1`)으로 진행합니다.
+3. **새 PowerShell 창**을 열고 소스를 받습니다. 이미 받아 둔 소스가 있으면 `git -C $HOME\varius pull`을 실행합니다.
+
+   ```powershell
+   git clone https://github.com/aivance-kr/varius.git $HOME\varius
+   ```
+
+4. 빌드하고 설치 파일을 실행합니다. 스크립트가 CLI와 설치 파일을 빌드하고, 실행 중인 앱을 끝낸 뒤 설치 파일을 엽니다.
+   Windows 기본 실행 정책은 `.ps1`을 막으므로 `-ExecutionPolicy Bypass`로 이번 실행만 허용합니다(시스템 설정은 바뀌지 않습니다).
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File $HOME\varius\Vectio\deploy\build-desktop.ps1
+   ```
+
+5. 설치 화면을 마치고 시작 메뉴에서 **Vectio**를 실행합니다. 허브 주소에 1절 6)단계의 짧은 이름 주소를 넣어 **연결**을 누릅니다.
+   트레이 아이콘이 숨은 아이콘(`^`) 안에 있으면 작업 표시줄로 끌어내 두면 편합니다.
+
+**확인**
+
+**새 터미널(PowerShell) 창**을 열고 실행합니다. 오류 없이 끝나면 CLI가 앱의 허브 주소로 연결된 것입니다.
+
+```bash
+vectio list
+```
+
+파일을 우클릭해 **Vectio로 공유**를 누르면 화면 없이 올리고 OS 알림으로 결과를 알립니다.
+
+- 허브 주소는 앱 설정 폴더의 `settings.json`에 저장됩니다(macOS `~/Library/Application Support/kr.aivance.vectio/`,
+  Windows `%APPDATA%\kr.aivance.vectio\`). 바꾸려면 트레이 메뉴의 **허브 주소 변경**을 씁니다. CLI·우클릭에도 바로 적용됩니다.
+- 터미널에서 `VECTIO_URL`을 설정하면 CLI는 그 값을 우선합니다. 우클릭 공유는 앱 설정을 우선합니다.
+- macOS 빠른 동작이 메뉴에 보이지 않으면 Finder를 다시 시작합니다(`killall Finder`). 그래도 없으면 시스템 설정 > 일반 > 로그인 항목 및 확장 프로그램 >
+  확장 프로그램 > **Finder**(macOS 버전에 따라 "빠른 동작")에서 **Vectio로 공유**를 켭니다.
+- macOS에서 `vectio`를 찾지 못하면 `~/.local/bin`이 PATH에 없는 것입니다. 새 터미널 창을 열거나 `. ~/.zprofile`을 실행합니다.
+  이미 `~/.local/bin/vectio`에 다른 파일이 있으면 앱은 덮어쓰지 않습니다.
+- 처음 공유할 때 알림이 안 보이면 시스템 설정(Windows 설정) > 알림에서 Vectio 알림을 허용합니다.
+- **갱신**: 소스를 `git pull`로 받고 3단계(Windows는 4단계) 명령을 다시 실행합니다.
+- **삭제(Windows)**: 설정 > 앱 > 설치된 앱 > **Vectio** 제거. PATH와 보내기 메뉴도 함께 지워집니다.
+- **삭제(macOS)**: 아래를 실행합니다.
+
+  ```bash
+  pkill -x vectio-app; rm -rf /Applications/Vectio.app "$HOME/Library/Services/Vectio로 공유.workflow" "$HOME/.local/bin/vectio"
+  ```
+
+  `~/.zprofile`의 `# Vectio 앱이 추가` 줄과 그 아래 `export PATH` 줄은 필요 없으면 지웁니다.
+
+## 4. CLI만 설치 (선택)
+
+앱 없이 터미널 명령만 쓸 때입니다. **3절로 앱을 설치했다면 이미 CLI가 있으므로 건너뜁니다.**
+터미널에서 파이프로 로그를 보내거나, 스크립트로 자동 전송하거나, HTTP 주소에서 이미지를 OS 클립보드로 바로 받고 싶을 때 씁니다.
 
 **서버에서 쓰기**
 
@@ -175,169 +265,49 @@ echo "export VECTIO_URL=\"http://$(tailscale ip -4):$port\"" >> "$RC"
 
 `vectio list`가 오류 없이 끝나면 됩니다.
 
-**Windows PC에서 쓰기**
+**앱 없는 Windows PC에서 쓰기**
 
-Tailscale이 켜진 상태에서 아래를 PowerShell에서 진행합니다. Windows 빌드는 아직 실제 환경에서 확인하지 못했습니다([검증 현황](README.md#검증-현황)).
-
-1. [Git for Windows](https://git-scm.com/download/win)를 설치합니다.
-2. [rustup-init.exe](https://rustup.rs)를 실행합니다. Visual Studio Build Tools 설치를 안내하면 **"C++를 사용한 데스크톱 개발"** 워크로드를 선택해 설치하고, 이후 기본값(`1`)으로 진행합니다.
-3. **새 PowerShell 창**을 열고 버전을 확인합니다(1.89 이상).
+1. 3절 Windows PC의 1~3단계로 Git·Rust를 설치하고 소스를 받습니다.
+2. CLI를 설치합니다(수 분 걸립니다).
 
    ```powershell
-   rustc --version
-   ```
-
-4. 소스를 받아 설치합니다(수 분 걸립니다).
-
-   ```powershell
-   git clone https://github.com/aivance-kr/varius.git $HOME\varius
    cd $HOME\varius\Vectio
    cargo install --path vectio-cli --locked
    ```
 
-5. 서버 주소를 등록하고 **PowerShell 창을 닫았다가 새로 엽니다**.
+3. 서버 주소를 등록하고 **PowerShell 창을 닫았다가 새로 엽니다**.
 
    ```powershell
    [Environment]::SetEnvironmentVariable("VECTIO_URL", "http://martin-server:18080", "User")
    ```
 
-6. 확인합니다. 오류 없이 끝나면 성공입니다.
+4. `vectio list`가 오류 없이 끝나면 됩니다. 사용법은 [`README.md`의 CLI 명령](README.md#cli-명령)을 보세요.
 
-   ```powershell
-   vectio list
-   ```
-
-7. 사용합니다.
-
-   ```powershell
-   vectio push $HOME\Downloads\build.zip     # 파일 올리기(예시 경로. 실제 파일로 바꿔 실행)
-   vectio push --clipboard               # Windows 클립보드(텍스트·이미지) 올리기
-   vectio pull --clipboard               # 최신 텍스트·이미지를 Windows 클립보드로 받기
-   vectio list                           # 목록 보기
-   vectio pull --file build.zip          # 파일 받기(현재 폴더에 저장)
-   ```
+**앱 없는 Mac에서 쓰기**: 3절 Mac의 1~2단계 뒤 `cd ~/varius/Vectio && cargo install --path vectio-cli --locked`로 설치하고,
+`~/.zshrc`에 `export VECTIO_URL=http://martin-server:18080`을 추가합니다.
 
 > PowerShell 5.1의 `|` 파이프는 바이너리를 보존하지 못하고 한글이 깨질 수 있습니다.
 > Windows에서는 `--clipboard`나 파일 경로 인자를 쓰세요. PowerShell 7.4 이상은 파이프가 안전합니다.
 
-전체 명령은 [`README.md`의 CLI 명령](README.md#cli-명령)을 보세요.
+### 앱 없이 우클릭 공유 연결
 
-## 4. 우클릭으로 파일 공유 (선택)
-
-`vectio <파일 경로>`(또는 `vectio share <파일>...`)는 화면 없이 파일을 올리고 OS 알림으로 결과만 알립니다.
-이 기능을 탐색기·Finder 우클릭 메뉴에 연결합니다. 먼저 [3. CLI 설치](#3-cli-설치-선택)와 `VECTIO_URL` 등록을 끝내세요.
+3절로 앱을 설치했다면 필요 없습니다. CLI만 설치한 기기에서 `vectio share`를 우클릭 메뉴에 연결합니다.
 알림을 끄려면 `VECTIO_NO_NOTIFY=1`을 지정합니다.
 
-### Windows: 보내기 > Vectio로 공유
-
-PowerShell에서 소스 폴더로 이동해 실행합니다. `vectio.exe`가 PATH에 있어야 하고, 주소는 사용자 환경변수 `VECTIO_URL`로 저장됩니다.
-Windows 기본 실행 정책은 `.ps1` 실행을 막으므로 `-ExecutionPolicy Bypass`로 이번 실행만 허용합니다(시스템 설정은 바뀌지 않습니다).
-
-```powershell
-cd $HOME\varius\Vectio
-powershell -ExecutionPolicy Bypass -File .\deploy\windows-sendto.ps1 -Url "http://martin-server:18080"
-```
-
-- 이미 `VECTIO_URL`을 등록했다면 `-Url`을 빼도 됩니다. `vectio.exe`가 PATH에 없으면 `-Exe C:\경로\vectio.exe`를 붙입니다.
-- 탐색기에서 파일(여러 개 가능)을 우클릭 > 추가 옵션 > 보내기 > **Vectio로 공유**. 바로가기는 최소화 창으로 실행되어 작업 표시줄에 잠깐 보일 수 있습니다.
-- 데스크톱 앱을 설치했다면 `-App`을 붙여 `vectio-app.exe`로 연결할 수 있습니다. 바로가기에 `--share`가 들어가며, 앱은 `vectio-app --share <파일>`로 실행되면 창 없이 올리고 끝납니다(콘솔 창도 뜨지 않음). 경로만 넘기면 올리지 않고 앱이 열립니다.
-  허브 주소는 앱 설정을 우선하고, 설정 파일이 없을 때만 `VECTIO_URL`을 씁니다(설정 파일이 손상됐으면 실패).
+- **Windows**: 보내기 > **Vectio로 공유**를 만들고 허브 주소를 사용자 환경변수 `VECTIO_URL`로 저장합니다.
+  삭제는 같은 명령에 `-Uninstall`을 붙입니다.
 
   ```powershell
-  powershell -ExecutionPolicy Bypass -File .\deploy\windows-sendto.ps1 -App
+  powershell -ExecutionPolicy Bypass -File $HOME\varius\Vectio\deploy\windows-sendto.ps1 -Url "http://martin-server:18080"
   ```
 
-- 삭제: `powershell -ExecutionPolicy Bypass -File .\deploy\windows-sendto.ps1 -Uninstall`
-
-### macOS: Finder 빠른 동작
-
-등록 스크립트가 빠른 동작(`~/Library/Services/Vectio로 공유.workflow`)을 직접 만듭니다. Automator를 열 필요가 없습니다.
-터미널에서 소스 폴더로 이동한 뒤, 쓰는 쪽 하나만 실행합니다.
-
-```bash
-cd ~/varius/Vectio
-```
-
-- **CLI(`vectio`)로 연결**: [3. CLI 설치](#3-cli-설치-선택)를 마친 경우. 빠른 동작은 터미널 환경변수를 받지 못하므로 허브 주소를
-  `~/.config/vectio/env`에 저장하고, 실행용 스크립트를 `~/.local/bin/vectio-share`에 복사합니다.
+- **macOS**: 빠른 동작(`~/Library/Services/Vectio로 공유.workflow`)을 만들고 허브 주소를 `~/.config/vectio/env`에 저장합니다.
+  삭제는 `--uninstall`을 붙입니다. `vectio`를 기본 위치(`~/.cargo/bin`, Homebrew, `~/.local/bin`) 밖에 설치했다면
+  `~/.config/vectio/env`에 `export VECTIO_BIN=/전체/경로/vectio` 줄을 추가합니다.
 
   ```bash
-  sh deploy/macos-quick-action.sh --url http://martin-server:18080
+  sh ~/varius/Vectio/deploy/macos-quick-action.sh --url http://martin-server:18080
   ```
-
-- **데스크톱 앱으로 연결**: [5. 데스크톱 앱 설치](#5-데스크톱-앱-설치-선택)로 `Vectio.app`을 `응용 프로그램`에 넣은 경우.
-  CLI가 없어도 되고, 허브 주소는 앱에 저장한 값을 씁니다(앱을 한 번 실행해 주소를 저장해 두어야 합니다).
-
-  ```bash
-  sh deploy/macos-quick-action.sh --app
-  ```
-
-사용: Finder에서 파일(여러 개 가능)을 우클릭 > **빠른 동작** > **Vectio로 공유**. 결과는 macOS 알림으로 뜹니다.
-
-- 메뉴에 보이지 않으면 Finder를 다시 시작합니다(`killall Finder`). 그래도 없으면 시스템 설정 > 일반 > 로그인 항목 및 확장 프로그램 >
-  확장 프로그램 > **Finder**(macOS 버전에 따라 "빠른 동작")에서 **Vectio로 공유**를 켭니다. 우클릭 > 빠른 동작 > **사용자화...**에서도 켤 수 있습니다.
-- 처음 공유할 때 알림이 안 보이면 시스템 설정 > 알림에서 **스크립트 편집기** 알림을 허용합니다(알림은 `osascript`로 띄웁니다).
-- `vectio`를 기본 위치(`~/.cargo/bin`, Homebrew, `~/.local/bin`) 밖에 설치했다면 `~/.config/vectio/env`에
-  `export VECTIO_BIN=/전체/경로/vectio` 줄을 추가합니다.
-- 허브 주소를 바꾸려면 같은 명령을 새 주소로 다시 실행합니다. 삭제: `sh deploy/macos-quick-action.sh --uninstall`
-
-## 5. 데스크톱 앱 설치 (선택)
-
-Mac·Windows에서 트레이에 상주하며 `Alt+V`(macOS `Option+V`)로 창을 열고, 새 항목 알림과 HTTP 주소에서의
-이미지 원클릭 복사를 쓰고 싶을 때만 설치합니다. 기능은 [`README.md`의 데스크톱 앱](README.md#데스크톱-앱-macoswindows)을 보세요.
-소스에서 빌드하며 처음 빌드는 수 분 이상 걸립니다. Windows 빌드는 아직 실제 환경에서 확인하지 못했습니다([검증 현황](README.md#검증-현황)).
-
-**Mac**
-
-1. 터미널에서 Xcode 명령행 도구와 Rust를 설치합니다(이미 있으면 건너뜁니다).
-
-   ```bash
-   xcode-select --install
-   ```
-
-   ```bash
-   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y && . "$HOME/.cargo/env"
-   ```
-
-2. Tauri 빌드 도구를 설치합니다.
-
-   ```bash
-   cargo install tauri-cli --version "^2" --locked
-   ```
-
-3. 소스를 받아 앱을 빌드하고 `응용 프로그램` 폴더에 넣습니다. 이미 받아 둔 소스가 있으면 `git clone` 대신 `git -C ~/varius pull`을 실행합니다.
-
-   ```bash
-   git clone https://github.com/aivance-kr/varius.git ~/varius
-   ```
-
-   ```bash
-   cd ~/varius/Vectio/vectio-app && cargo tauri build --bundles app && cp -R ../target/release/bundle/macos/Vectio.app /Applications/
-   ```
-
-4. `응용 프로그램`에서 **Vectio**를 실행합니다. 알림 허용 창이 뜨면 허용하고, 허브 주소에 1절 6)단계의 짧은 이름 주소
-   (예: `http://martin-server:18080`)를 넣고 **연결**을 누릅니다.
-
-**Windows PC**
-
-1. [3절 Windows PC에서 쓰기](#3-cli-설치-선택)의 1~4단계로 Git·Rust를 설치하고 소스를 받습니다(CLI 설치는 하지 않아도 됩니다).
-2. PowerShell에서 Tauri 빌드 도구를 설치하고 설치 파일을 만들어 실행합니다.
-
-   ```powershell
-   cargo install tauri-cli --version "^2" --locked
-   ```
-
-   ```powershell
-   cd $HOME\varius\Vectio\vectio-app
-   cargo tauri build --bundles nsis
-   & (Get-ChildItem ..\target\release\bundle\nsis\*-setup.exe).FullName
-   ```
-
-3. 시작 메뉴에서 **Vectio**를 실행하고 허브 주소에 1절 6)단계에서 출력한 짧은 이름 주소를 그대로 넣어 **연결**을 누릅니다.
-   트레이 아이콘이 숨은 아이콘(`^`) 안에 있으면 작업 표시줄로 끌어내 두면 편합니다.
-
-> 앱은 허브 주소를 앱 설정 폴더의 `settings.json`에 저장합니다(macOS `~/Library/Application Support/kr.aivance.vectio/`,
-> Windows `%APPDATA%\kr.aivance.vectio\`). 주소를 바꾸려면 트레이 메뉴의 **허브 주소 변경**을 씁니다.
 
 ## 서버 설정 (선택)
 
@@ -408,7 +378,7 @@ sudo tailscale serve --https=443 18080 off
 
 | 증상 | 확인 |
 |---|---|
-| `허브 주소가 없습니다` | `VECTIO_URL` 미설정. 설정 후 **새 셸·새 PowerShell 창**에서 실행 |
+| `허브 주소가 없습니다` | 데스크톱 앱에 주소를 입력하지 않았고 `VECTIO_URL`도 없음. 앱에서 주소를 입력하거나 `VECTIO_URL` 설정 후 **새 셸·새 PowerShell 창**에서 실행 |
 | 브라우저·CLI 접속이 안 됨 | 기기의 Tailscale이 켜져 있는지, 서버에서 `systemctl status vectio`가 `active (running)`인지 확인 |
 | 이름으로는 안 되고 `http://100.x.y.z:18080`은 됨 | MagicDNS 꺼짐, 또는 Android의 Private DNS 설정 영향. 관리 콘솔에서 MagicDNS를 확인 |
 | 이름으로 접속했는데 거부됨 | 접속에 쓴 이름이 `deploy/vectio.env`의 `VECTIO_ALLOW_HOSTS`에 없음. 짧은 이름과 전체 이름(`….ts.net`)은 별개라 둘 다 적고 `sudo systemctl restart vectio` |

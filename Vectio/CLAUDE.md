@@ -135,7 +135,7 @@ sudo tailscale serve --bg 18080
 
 ### CLI
 
-서버 주소는 환경변수 `VECTIO_URL`로 지정한다. IP보다 **MagicDNS 이름**(예: `http://martin-server:18080`)을 기본으로 안내한다.
+서버 주소는 환경변수 `VECTIO_URL`로 지정한다(없으면 데스크톱 앱 설정의 주소). IP보다 **MagicDNS 이름**(예: `http://martin-server:18080`)을 기본으로 안내한다.
 IP가 바뀌어도 유효하고 입력하기 쉽다. 호스트명은 환경마다 다르므로 바이너리에 하드코딩하지 않는다.
 
 | 명령 | 동작 |
@@ -195,10 +195,12 @@ Vectio/
 ├── README.md           # 소개·사용법
 ├── SETUP.md            # 설치 가이드
 ├── web-ui/index.html   # vectio-cli가 rust-embed로 포함하는 웹 UI
-├── deploy/             # install.sh, serve.sh, vectio.service.in, vectio.env.example, 우클릭 공유(windows-sendto.ps1, macos-quick-action.sh, macos-share.sh)
+├── deploy/             # install.sh, serve.sh, vectio.service.in, vectio.env.example, 데스크톱 통합 빌드(build-desktop.sh, build-desktop.ps1), 앱 없는 우클릭 공유(windows-sendto.ps1, macos-quick-action.sh, macos-share.sh)
 ├── docs/               # 설계 문서
-├── vectio-app/         # 데스크톱 앱(Tauri v2). tauri.conf.json, build.rs, capabilities/, icons/
-│   └── src/            # lib.rs(진입), settings(설정 파일), hub(공유 상태), window, commands, notify(SSE 알림), desktop(트레이·단축키·arboard)
+├── vectio-app/         # 데스크톱 앱(Tauri v2). tauri.conf.json, tauri.bundle.conf.json(CLI sidecar), tauri.windows.conf.json(NSIS 훅), build.rs, capabilities/, icons/
+│   ├── windows/        # hooks.nsh, integrate.ps1(설치 시 PATH·보내기 등록/제거)
+│   ├── macos/          # 빠른 동작 워크플로 템플릿(Info.plist.in, document.wflow.in). 앱과 macos-quick-action.sh가 함께 쓴다
+│   └── src/            # lib.rs(진입), settings(앱 전용 도움), hub(공유 상태), window, commands, notify(SSE 알림), desktop(트레이·단축키·arboard), integration(macOS 연동), share(--share)
 ├── vectio-core/        # 라이브러리 크레이트
 │   └── src/
 │       ├── client.rs   # 허브 API 클라이언트(reqwest): 목록, 업로드, 원본, 삭제, SSE 구독
@@ -241,7 +243,17 @@ Vectio/
 - 이미지 복사는 원본을 최대 100MB까지 받아 `clipboard::to_png`로 PNG로 바꾼 뒤 `arboard`로 넣는다(HTTP 접속에서도 된다).
 - 데스크톱 전용 코드(트레이, 단축키, arboard)는 `#[cfg(desktop)]`의 `desktop.rs`에, 의존성은
   `[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]`에 둔다. `lib.rs`의 `run()`은 모바일 진입점을 겸한다.
-- 앱 번들은 `vectio-app/`에서 `cargo tauri build`(tauri-cli 2)로 만든다. 개발 실행은 루트에서 `cargo run -p vectio-app`.
+- 앱 번들은 `deploy/build-desktop.sh`(macOS)·`deploy/build-desktop.ps1`(Windows)로 만든다. 개발 실행은 루트에서 `cargo run -p vectio-app`.
+- **설치 한 번으로 앱·CLI·우클릭.** CLI(`vectio`)는 Tauri sidecar(`externalBin`)로 번들에 들어간다. `externalBin`은 `tauri.bundle.conf.json`에만 두고
+  빌드 스크립트가 `cargo tauri build --config tauri.bundle.conf.json`으로 병합한다. 기본 설정에 넣으면 `vectio-app/binaries/vectio-<target>`이
+  없는 `cargo build --workspace`·`clippy`가 `tauri-build` 단계에서 실패한다. `binaries/`는 gitignore.
+  - Windows: NSIS 훅(`NSIS_HOOK_POSTINSTALL`/`PREUNINSTALL`)이 설치 폴더의 `integrate.ps1`을 불러 사용자 PATH(`REG_EXPAND_SZ` 유지)와
+    SendTo 바로가기(`vectio-app.exe --share`)를 만들고 지운다. 훅은 `$0`을 보존하고 실패해도 설치를 막지 않는다.
+  - macOS: 앱이 실행될 때마다(번들 안에서만) `integration.rs`가 `~/.local/bin/vectio` 링크, 셸 설정에 PATH, 빠른 동작을 확인하고 바뀐 것만 쓴다.
+    사용자가 둔 일반 파일 `~/.local/bin/vectio`는 덮어쓰지 않는다.
+- **허브 주소는 한 곳.** 앱 설정 파일 형식·경로는 `vectio_core::settings`에 있다. CLI(`Client::from_env`)는 `VECTIO_URL`을 우선하고, 없으면 앱 설정을 읽는다.
+  앱 `--share`는 앱 설정을 우선한다. 설정 파일이 손상됐거나 주소가 잘못됐으면 다른 주소로 넘어가지 않고 실패한다.
+  CLI 통합 테스트는 `HOME`·`APPDATA`·`XDG_CONFIG_HOME`을 바꿔 개발자 기기의 앱 설정을 읽지 않게 한다.
 
 ## 구현 규칙
 
