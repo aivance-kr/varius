@@ -4,20 +4,21 @@ Vectio 서버를 우분투에 설치해 상주시키고, 다른 기기에서 접
 프로젝트 소개와 사용법은 [`README.md`](README.md)를 보세요.
 
 **Vectio는 우분투 서버 한 대에만 설치합니다.** 나머지 기기(Windows PC, Mac, Android 폰)는 Tailscale만 켜고
-**브라우저로 접속해서** 씁니다. 다른 기기에는 Vectio를 설치하지 않습니다.
+**브라우저로 접속해서** 씁니다. 다른 기기에는 Vectio를 설치하지 않습니다(선택 기능인 CLI·데스크톱 앱을 쓸 때만 설치).
 
 1. 모든 기기를 같은 Tailscale 계정(tailnet)에 로그인시킵니다.
 2. 우분투 서버에 Vectio를 설치하고 systemd로 상주시킵니다.
 3. 다른 기기에서는 브라우저로 서버 주소에 접속합니다.
 
-터미널 명령(`vectio push`/`pull`)은 선택 기능입니다. 필요할 때만 [CLI 설치 (선택)](#3-cli-설치-선택)를 보세요.
+터미널 명령(`vectio push`/`pull`)과 Mac·Windows 데스크톱 앱은 선택 기능입니다. 필요할 때만 [CLI 설치 (선택)](#3-cli-설치-선택),
+[데스크톱 앱 설치 (선택)](#5-데스크톱-앱-설치-선택)를 보세요.
 
 ## 준비물
 
 - **우분투 서버**: Rust 1.89 이상과 Cargo(현재 의존성 조합이 요구하는 최소 버전), C 컴파일러, Tailscale
 - **다른 기기(Windows·Mac·Android)**: Tailscale 앱과 브라우저만 있으면 됩니다(Rust 불필요)
 - 모든 기기가 같은 tailnet에 로그인되어 있고 MagicDNS가 켜져 있어야 합니다
-- CLI를 쓰는 기기만 Rust가 추가로 필요합니다([CLI 설치 (선택)](#3-cli-설치-선택))
+- CLI나 데스크톱 앱을 쓰는 기기만 Rust가 추가로 필요합니다([CLI 설치 (선택)](#3-cli-설치-선택), [데스크톱 앱 설치 (선택)](#5-데스크톱-앱-설치-선택))
 
 ## 0. 사전 준비
 
@@ -264,6 +265,64 @@ mkdir -p ~/.local/bin && cp deploy/macos-share.sh ~/.local/bin/vectio-share && c
    처음에는 시스템 설정 > 알림에서 스크립트 편집기(또는 Automator) 알림을 허용해야 결과가 보일 수 있습니다.
 
 `vectio`가 PATH에 없는 위치에 있으면 스크립트 앞에 `VECTIO_BIN=/전체/경로/vectio`를 붙입니다.
+
+## 5. 데스크톱 앱 설치 (선택)
+
+Mac·Windows에서 트레이에 상주하며 `Alt+V`(macOS `Option+V`)로 창을 열고, 새 항목 알림과 HTTP 주소에서의
+이미지 원클릭 복사를 쓰고 싶을 때만 설치합니다. 기능은 [`README.md`의 데스크톱 앱](README.md#데스크톱-앱-macoswindows)을 보세요.
+소스에서 빌드하며 처음 빌드는 수 분 이상 걸립니다. Windows 빌드는 아직 실제 환경에서 확인하지 못했습니다([검증 현황](README.md#검증-현황)).
+
+**Mac**
+
+1. 터미널에서 Xcode 명령행 도구와 Rust를 설치합니다(이미 있으면 건너뜁니다).
+
+   ```bash
+   xcode-select --install
+   ```
+
+   ```bash
+   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y && . "$HOME/.cargo/env"
+   ```
+
+2. Tauri 빌드 도구를 설치합니다.
+
+   ```bash
+   cargo install tauri-cli --version "^2" --locked
+   ```
+
+3. 소스를 받아 앱을 빌드하고 `응용 프로그램` 폴더에 넣습니다. 이미 받아 둔 소스가 있으면 `git clone` 대신 `git -C ~/varius pull`을 실행합니다.
+
+   ```bash
+   git clone https://github.com/aivance-kr/varius.git ~/varius
+   ```
+
+   ```bash
+   cd ~/varius/Vectio/vectio-app && cargo tauri build --bundles app && cp -R ../target/release/bundle/macos/Vectio.app /Applications/
+   ```
+
+4. `응용 프로그램`에서 **Vectio**를 실행합니다. 알림 허용 창이 뜨면 허용하고, 허브 주소에 1절 6)단계의 짧은 이름 주소
+   (예: `http://ubuntu-server:18080`)를 넣고 **연결**을 누릅니다.
+
+**Windows PC**
+
+1. [3절 Windows PC에서 쓰기](#3-cli-설치-선택)의 1~4단계로 Git·Rust를 설치하고 소스를 받습니다(CLI 설치는 하지 않아도 됩니다).
+2. PowerShell에서 Tauri 빌드 도구를 설치하고 설치 파일을 만들어 실행합니다.
+
+   ```powershell
+   cargo install tauri-cli --version "^2" --locked
+   ```
+
+   ```powershell
+   cd $HOME\varius\Vectio\vectio-app
+   cargo tauri build --bundles nsis
+   & (Get-ChildItem ..\target\release\bundle\nsis\*-setup.exe).FullName
+   ```
+
+3. 시작 메뉴에서 **Vectio**를 실행하고 허브 주소에 1절 6)단계에서 출력한 짧은 이름 주소를 그대로 넣어 **연결**을 누릅니다.
+   트레이 아이콘이 숨은 아이콘(`^`) 안에 있으면 작업 표시줄로 끌어내 두면 편합니다.
+
+> 앱은 허브 주소를 앱 설정 폴더의 `settings.json`에 저장합니다(macOS `~/Library/Application Support/kr.aivance.vectio/`,
+> Windows `%APPDATA%\kr.aivance.vectio\`). 주소를 바꾸려면 트레이 메뉴의 **허브 주소 변경**을 씁니다.
 
 ## 서버 설정 (선택)
 
