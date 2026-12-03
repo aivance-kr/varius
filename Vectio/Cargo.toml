@@ -1,6 +1,9 @@
 [workspace]
 resolver = "3"
-members = ["vectio-core", "vectio-cli"]
+members = ["vectio-core", "vectio-cli", "vectio-app"]
+# 루트에서 인자 없이 빌드·테스트하면 서버·CLI만 다룬다. 데스크톱 앱은 WebView 시스템 라이브러리가
+# 필요하므로 서버(우분투)에서 빌드할 때 끌려오지 않게 한다. 앱까지 확인하려면 --workspace를 붙인다
+default-members = ["vectio-core", "vectio-cli"]
 
 [workspace.package]
 version = "0.1.0"
@@ -24,3 +27,8 @@ tokio = { version = "1.54.1", features = ["full"] }
 tokio-util = { version = "0.7.20", features = ["io"] }
 unicode-normalization = "0.1.26"
 uuid = { version = "1.29.3", features = ["v4", "v7"] }
+# 데스크톱 앱(vectio-app)
+tauri = "2.13.0"
+tauri-build = "2.8.0"
+tauri-plugin-global-shortcut = "2.4.1"
+tauri-plugin-notification = "2.8.1"

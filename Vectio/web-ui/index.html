@@ -85,6 +85,11 @@ button:disabled { opacity: 0.5; cursor: default; }
 }
 .overlay.on { display: flex; }
 .more { text-align: center; margin: 8px 0 24px; }
+.setup h2 { margin: 0 0 4px; font-size: 16px; }
+.setup input {
+  font: inherit; color: inherit; background: var(--bg); padding: 6px 8px; min-width: 0;
+  border: 1px solid var(--border); border-radius: 8px;
+}
 </style>
 </head>
 <body>
@@ -94,7 +99,18 @@ button:disabled { opacity: 0.5; cursor: default; }
     <div class="status"><span id="dot" class="dot"></span><span id="state">연결 중</span></div>
   </header>
 
-  <section class="card">
+  <!-- Vectio 데스크톱 앱(Tauri)에 포함된 이 파일이 열렸을 때만 보이는 허브 주소 설정 -->
+  <section id="setup" class="card setup hidden">
+    <h2>허브 연결</h2>
+    <p class="hint">Tailscale 허브 주소를 입력하세요. CLI의 VECTIO_URL과 같은 값이며, 스킴을 빼면 http로 접속합니다 (예: ubuntu-server:18080).</p>
+    <div class="row">
+      <input id="server-url" class="grow" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="ubuntu-server:18080">
+      <button id="connect" class="primary" type="button">연결</button>
+    </div>
+    <p id="setup-msg" class="err"></p>
+  </section>
+
+  <section id="composer" class="card">
     <textarea id="input" placeholder="텍스트 입력 또는 이미지 붙여넣기 (Ctrl/Cmd+Enter로 전송)"></textarea>
     <div class="row">
       <input id="picker" class="hidden" type="file" multiple>
@@ -131,6 +147,16 @@ button:disabled { opacity: 0.5; cursor: default; }
   var nextBefore = null;
   var source = null;
 
+  // Vectio 데스크톱 앱(Tauri) 안인지. 브라우저에는 없다
+  var TAURI = window.__TAURI_INTERNALS__ || null;
+
+  // 앱에 포함된 이 파일이 직접 열렸으면 허브가 아니므로 주소 설정 화면만 보여 준다.
+  // 주소를 저장하면 앱이 창을 허브 페이지로 옮기고, 그 페이지에서는 아래의 일반 UI가 동작한다
+  if (TAURI && (location.protocol === 'tauri:' || location.hostname === 'tauri.localhost')) {
+    setupMode();
+    return;
+  }
+
   /* ---------- 유틸 ---------- */
 
   function el(tag, cls, text) {
@@ -164,6 +190,32 @@ button:disabled { opacity: 0.5; cursor: default; }
   function setStatus(kind, label) {
     dotEl.className = 'dot' + (kind ? ' ' + kind : '');
     stateEl.textContent = label;
+  }
+
+  /* ---------- 앱 설정 화면 ---------- */
+
+  function setupMode() {
+    ['composer', 'list', 'more'].forEach(function (id) { $(id).classList.add('hidden'); });
+    document.querySelector('.status').classList.add('hidden');
+    $('setup').classList.remove('hidden');
+    var field = $('server-url');
+    var connectBtn = $('connect');
+    var msg = $('setup-msg');
+    TAURI.invoke('get_server_url').then(function (url) {
+      if (url && !field.value) { field.value = url; }
+    }, function () { /* 저장된 주소가 없으면 빈칸으로 둔다 */ });
+    function submit() {
+      connectBtn.disabled = true;
+      msg.textContent = '';
+      TAURI.invoke('set_server_url', { url: field.value })
+        .catch(function (e) { msg.textContent = String(e); })
+        .then(function () { connectBtn.disabled = false; });
+    }
+    connectBtn.addEventListener('click', submit);
+    field.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); submit(); }
+    });
+    field.focus();
   }
 
   function contentUrl(id, inline) {
@@ -225,7 +277,18 @@ button:disabled { opacity: 0.5; cursor: default; }
     }).then(function (t) { entry.body = t; return t; });
   }
 
+  // 이미지 복사: 앱에서는 OS 클립보드에 직접 넣어 HTTP 접속에서도 되고,
+  // 브라우저에서는 Clipboard API가 있는 보안 컨텍스트(HTTPS)에서만 된다
+  function canCopyImage() {
+    return !!TAURI || !!(window.isSecureContext && navigator.clipboard && window.ClipboardItem);
+  }
+
   function copyImage(item, btn) {
+    if (TAURI) {
+      TAURI.invoke('copy_image', { id: item.id }).then(function () { flash(btn, '복사됨'); },
+        function () { flash(btn, '실패'); });
+      return;
+    }
     fetch(contentUrl(item.id, true)).then(function (r) { return r.blob(); })
       .then(function (blob) { return createImageBitmap(blob); })
       .then(function (bmp) {
@@ -307,7 +370,7 @@ button:disabled { opacity: 0.5; cursor: default; }
         img.src = contentUrl(item.id, true);
         body.append(img);
       }
-      if (item.kind === 'image' && window.isSecureContext && navigator.clipboard && window.ClipboardItem) {
+      if (item.kind === 'image' && canCopyImage()) {
         actions.append(button('복사', '', function (ev) { copyImage(item, ev.currentTarget); }));
       }
       var dl = el('a', 'btn', '받기');

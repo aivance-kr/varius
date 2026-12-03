@@ -12,6 +12,7 @@ Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 �
 
 - **목적**: 같은 tailnet에 속한 서버와 PC 사이의 파일·클립보드 공유. 공인 인터넷 공개 서비스가 아니다.
 - **형태**: 바이너리 하나(`vectio`)가 서버(`serve`)와 CLI 클라이언트(`push`/`pull`/`list`)를 겸한다.
+  선택 기능으로 macOS·Windows 데스크톱 앱(`vectio-app`, Tauri v2)이 있다.
 - **클립보드**: 텍스트와 이미지를 명시적으로 올리고 받는다. OS 클립보드 자동 동기화는 하지 않는다.
 - **실행 환경**: 서버는 우분투 서버에서 systemd로 상주한다. 클라이언트(CLI·웹)는 macOS, Windows, 우분투 서버를 모두 지원한다.
 - **현재 상태**: 구현 완료. 로컬 검증(macOS, Docker `rust:1.89`)은 통과했고 실제 환경 항목은 README의 "검증 현황"에 미확인으로 기록했다. 세부 설계는
@@ -50,6 +51,10 @@ Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 �
 | `serde_json` | — | `meta.json`, API 응답 |
 | `uuid` | `v4`, `v7` | 항목 ID(v7), CSP nonce(v4) |
 | `tempfile` | — | CLI 다운로드 임시 파일, 테스트 임시 디렉터리 |
+| `tauri` | 데스크톱만 `tray-icon` | 데스크톱 앱 창(WebView)·트레이·IPC(`vectio-app`) |
+| `tauri-build` | — | 앱 빌드 스크립트, 앱 명령 권한(`allow-<명령>`) 생성 |
+| `tauri-plugin-notification` | — | 새 항목 OS 토스트 알림 |
+| `tauri-plugin-global-shortcut` | — | `Alt+V`/`Option+V` 창 토글(데스크톱만) |
 
 루트 `Cargo.toml`의 `[workspace.dependencies]` 기준(2026-12-01에 `cargo check`로 macOS arm64에서 컴파일을 확인.
 Linux 빌드는 Docker `rust:1.89`에서 확인, Windows 빌드는 미검증):
@@ -70,11 +75,19 @@ tokio = { version = "1.54.1", features = ["full"] }
 tokio-util = { version = "0.7.20", features = ["io"] }
 unicode-normalization = "0.1.26"
 uuid = { version = "1.29.3", features = ["v4", "v7"] }
+# 데스크톱 앱(vectio-app)
+tauri = "2.13.0"
+tauri-build = "2.8.0"
+tauri-plugin-global-shortcut = "2.4.1"
+tauri-plugin-notification = "2.8.1"
 ```
 
 - Cargo 워크스페이스다. 버전·에디션·최소 Rust 버전과 의존성 버전은 루트 `Cargo.toml`의 `[workspace.package]`·`[workspace.dependencies]`에서
   한 번만 정하고, 각 크레이트는 `xxx.workspace = true`로 가져온다. 크레이트별로 실제 쓰는 의존성만 선언한다.
 - 바이너리 이름은 소문자 `vectio`(패키지 `vectio-cli`), 에디션은 2024, 최소 Rust 버전은 1.89(`uuid`와 표준 라이브러리 `File::try_lock` 기준).
+  `vectio-app`만 Tauri 2.13 요구에 따라 1.92다.
+- `default-members`는 `vectio-core`·`vectio-cli`다. 루트에서 인자 없는 `cargo build`·`cargo test`는 앱을 빌드하지 않으므로
+  우분투 서버 빌드에 WebKitGTK 같은 WebView 시스템 라이브러리가 필요 없다. 앱까지 다루려면 `--workspace`나 `-p vectio-app`을 붙인다.
 - 실행 파일이므로 `Cargo.lock`을 커밋하고 `target/`은 gitignore한다.
 - `reqwest` 기본 TLS가 `aws-lc-sys`를 끌어오므로 빌드에 C 컴파일러가 필요하다.
 - 웹 UI는 루트 `web-ui/index.html` 한 파일(바닐라 HTML/CSS/JS)로 유지한다. 프런트엔드 빌드 도구를 들이지 않고,
@@ -183,6 +196,8 @@ Vectio/
 ├── web-ui/index.html   # vectio-cli가 rust-embed로 포함하는 웹 UI
 ├── deploy/             # install.sh, serve.sh, vectio.service.in, vectio.env.example
 ├── docs/               # 설계 문서
+├── vectio-app/         # 데스크톱 앱(Tauri v2). tauri.conf.json, build.rs, capabilities/, icons/
+│   └── src/            # lib.rs(진입), settings(설정 파일), hub(공유 상태), window, commands, notify(SSE 알림), desktop(트레이·단축키·arboard)
 ├── vectio-core/        # 라이브러리 크레이트
 │   └── src/
 │       ├── client.rs   # 허브 API 클라이언트(reqwest): 목록, 업로드, 원본, 삭제, SSE 구독
@@ -203,6 +218,29 @@ Vectio/
   `vectio-cli`는 `From<vectio_core::Error> for CliError`로 실행 오류(종료 코드 1)로 바꾼다.
 - 서버(`vectio-cli/src/server`)도 `vectio_core::{model, names, sniff, units}`를 쓴다. API 타입은 한 곳에만 둔다.
 - `cargo install`은 `cargo install --path vectio-cli --locked`로 한다. 빌드 산출물은 루트 `target/release/vectio`다.
+- `vectio-core`의 `arboard`는 Android·iOS가 아닐 때만 의존한다(`clipboard::system`도 같은 조건). PNG 변환(`to_png` 등)은 모든 플랫폼에 있다.
+
+### 데스크톱 앱 (`vectio-app`)
+
+- **허브 페이지를 그대로 연다.** 주소가 있으면 메인 창을 허브 URL(`WebviewUrl::External`)로 띄운다. 같은 출처라서 서버의
+  `Host`·`Origin`·CSP 검사를 바꾸지 않고, CORS도 열지 않는다. 앱에 포함된 `web-ui/index.html`(`frontendDist`)은
+  `window.__TAURI_INTERNALS__`가 있고 주소가 `tauri://localhost`·`http://tauri.localhost`일 때 주소 설정 화면만 보여 준다.
+  서버는 요청마다 `__NONCE__`를 바꾸지만 앱에 포함된 파일은 그대로이므로, 앱 CSP(`tauri.conf.json`)에 `'nonce-__NONCE__'`를 넣어 허용한다
+  (Tauri는 이미 `nonce`가 있는 태그에 자기 nonce를 넣지 않는다).
+- **IPC 권한은 최소로.** `build.rs`의 `AppManifest`로 앱 명령마다 `allow-<명령>` 권한을 만든다. 앱 포함 페이지는
+  `capabilities/default.json`으로 `get_server_url`·`set_server_url`만, 허브 페이지는 실행 중 `add_capability`로 그 origin(`<origin>/*`)에
+  `copy_image`만 연다. 허브 페이지 CSP의 `connect-src 'self'` 때문에 IPC는 postMessage 경로로 간다(Tauri 자동 대체).
+- 설정은 앱 설정 디렉터리의 `settings.json`(`server_url`)에 둔다. 주소는 `http`/`https`, 루트 경로만 받는다(웹 UI가 `/api/v1`을 절대 경로로 부른다).
+  저장 전 목록 1개를 받아 접속을 확인한다.
+- **창 닫기는 숨기기**(`CloseRequested`에서 `prevent_close` + `hide`), 종료는 트레이 메뉴의 `exit`만. `ExitRequested{code: None}`은 막는다.
+  macOS Dock 아이콘 클릭(`RunEvent::Reopen`)은 창을 다시 보인다.
+- 웹 UI의 끌어다 놓기 업로드가 되도록 창에서 `disable_drag_drop_handler()`를 쓴다.
+- **알림**: 백그라운드 태스크가 `vectio_core::client::Client::subscribe`로 SSE를 구독하고, 끊기면 2초부터 60초까지 늘려 재연결한다.
+  창을 보고 있거나(보임+포커스) 앱이 트레이 전송으로 올린 항목이면 알리지 않는다. 알림에는 종류·이름·크기만 넣고 텍스트 미리보기는 넣지 않는다.
+- 이미지 복사는 원본을 최대 100MB까지 받아 `clipboard::to_png`로 PNG로 바꾼 뒤 `arboard`로 넣는다(HTTP 접속에서도 된다).
+- 데스크톱 전용 코드(트레이, 단축키, arboard)는 `#[cfg(desktop)]`의 `desktop.rs`에, 의존성은
+  `[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]`에 둔다. `lib.rs`의 `run()`은 모바일 진입점을 겸한다.
+- 앱 번들은 `vectio-app/`에서 `cargo tauri build`(tauri-cli 2)로 만든다. 개발 실행은 루트에서 `cargo run -p vectio-app`.
 
 ## 구현 규칙
 
@@ -324,17 +362,20 @@ cargo fmt --check
 ```
 
 ```bash
-cargo clippy --all-targets -- -D warnings
+cargo clippy --workspace --all-targets -- -D warnings
 ```
 
 ```bash
-cargo test
+cargo test --workspace
 ```
 
 ```bash
 cargo build --release
 ```
 
+- `--workspace`는 데스크톱 앱까지 빌드하므로 Linux에서는 WebKitGTK 등 Tauri 시스템 라이브러리가 필요하다. 서버 전용 확인(Docker 등)은
+  `--workspace` 없이 실행한다(`default-members`만 다룬다).
+- 데스크톱 앱의 트레이·단축키·알림·이미지 복사는 자동 테스트가 없다. 바꿨다면 macOS·Windows에서 직접 눌러 확인한다.
 - 라우터 테스트는 실제 서버를 띄워(포트 0) `reqwest`로 호출하고, 저장 디렉터리는 테스트마다 임시 디렉터리로 격리한다.
 - 반드시 테스트할 것: 경로 탈출 파일명, 크기 상한 초과, 업로드 중단 시 임시 파일 정리, 만료 삭제, `stdin` 입력,
   이미지 시그니처 판별, 허용되지 않은 `Host`·`Origin` 거부, NFD 한글 파일명, Windows 예약 파일명,
