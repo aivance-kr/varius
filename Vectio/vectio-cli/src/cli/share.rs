@@ -84,7 +84,7 @@ pub fn bare_paths(args: &[OsString]) -> Option<Vec<PathBuf>> {
 }
 
 /// 알림을 띄운다. 알림이 안 떠도 업로드 결과는 바뀌지 않으므로 실패는 `stderr`에만 남긴다.
-fn notify(title: &str, body: &str) {
+pub fn notify(title: &str, body: &str) {
     // 자동 검증처럼 알림이 필요 없는 실행을 위한 끔 스위치
     if std::env::var_os("VECTIO_NO_NOTIFY").is_some() {
         return;

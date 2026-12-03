@@ -10,6 +10,7 @@ mod desktop;
 mod hub;
 mod notify;
 mod settings;
+pub mod share;
 mod window;
 
 use std::error::Error;
