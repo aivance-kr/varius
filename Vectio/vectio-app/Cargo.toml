@@ -1,0 +1,35 @@
+[package]
+name = "vectio-app"
+description = "Vectio 데스크톱 앱(Tauri v2): 허브 웹 UI, 트레이 상주, 단축키, 새 항목 알림"
+version.workspace = true
+edition.workspace = true
+# Tauri 2.13이 요구하는 최소 버전. 서버·CLI(1.89)와 따로 둔다
+rust-version = "1.92"
+publish.workspace = true
+
+[lib]
+name = "vectio_app_lib"
+# 모바일 빌드(Android cdylib, iOS staticlib)를 대비한 형식
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+vectio-core.workspace = true
+# 파일 경로 인자로 실행했을 때 화면 없이 올리는 `share` 로직을 재사용한다
+vectio-cli.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tauri.workspace = true
+tauri-plugin-notification.workspace = true
+tokio.workspace = true
+
+# 데스크톱 전용: 트레이, 글로벌 단축키. OS 클립보드(arboard)는 vectio-core가 같은 조건으로 끌어온다
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri = { workspace = true, features = ["tray-icon"] }
+tauri-plugin-global-shortcut.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

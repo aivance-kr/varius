@@ -2,3 +2,7 @@
 /data/
 /deploy/vectio.env
 /deploy/vectio.service
+/vectio-app/gen/
+
+# graft 로컬 캐시
+graft/

@@ -7,13 +7,16 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-arboard.workspace = true
 futures-util.workspace = true
-image.workspace = true
+image = { workspace = true, features = ["gif", "jpeg", "webp"] }
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 unicode-normalization.workspace = true
+
+# OS 클립보드는 데스크톱에만 있다. 모바일 빌드에서는 arboard를 끌어오지 않는다
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+arboard.workspace = true
 
 [dev-dependencies]
 tokio.workspace = true
