@@ -148,7 +148,7 @@ IP가 바뀌어도 유효하고 입력하기 쉽다. 호스트명은 환경마�
 | `vectio pull --clipboard` | 가장 최근 텍스트 또는 이미지 항목을 OS 클립보드에 넣기 |
 | `vectio pull` | **가장 최근 텍스트** 항목을 `stdout`으로 출력 |
 | `vectio list` | 항목 목록 출력 |
-| `vectio share <파일>...` / `vectio <파일>` | 화면 없이 업로드 후 OS 알림으로 결과 표시(`VECTIO_NO_NOTIFY`로 끔). `deploy/windows-sendto.ps1`·`deploy/macos-share.sh`가 연결 |
+| `vectio share <파일>...` / `vectio <파일>` | 화면 없이 업로드 후 OS 알림으로 결과 표시(`VECTIO_NO_NOTIFY`로 끔). `deploy/windows-sendto.ps1`·`deploy/macos-quick-action.sh`(+`macos-share.sh`)가 연결 |
 | `vectio pull --file build.tar.gz` | 이름으로 파일을 내려받기 |
 
 - **`stdin` 자동 감지**: `std::io::IsTerminal`로 판별한다. 우선순위는 ① `--clipboard` ② 위치 인자 ③ `stdin` 순이다.
@@ -195,7 +195,7 @@ Vectio/
 ├── README.md           # 소개·사용법
 ├── SETUP.md            # 설치 가이드
 ├── web-ui/index.html   # vectio-cli가 rust-embed로 포함하는 웹 UI
-├── deploy/             # install.sh, serve.sh, vectio.service.in, vectio.env.example
+├── deploy/             # install.sh, serve.sh, vectio.service.in, vectio.env.example, 우클릭 공유(windows-sendto.ps1, macos-quick-action.sh, macos-share.sh)
 ├── docs/               # 설계 문서
 ├── vectio-app/         # 데스크톱 앱(Tauri v2). tauri.conf.json, build.rs, capabilities/, icons/
 │   └── src/            # lib.rs(진입), settings(설정 파일), hub(공유 상태), window, commands, notify(SSE 알림), desktop(트레이·단축키·arboard)

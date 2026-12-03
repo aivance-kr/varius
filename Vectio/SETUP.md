@@ -251,29 +251,35 @@ powershell -ExecutionPolicy Bypass -File .\deploy\windows-sendto.ps1 -Url "http:
 
 ### macOS: Finder 빠른 동작
 
-빠른 동작은 터미널 환경변수를 받지 못하므로 허브 주소를 설정 파일에 한 번 저장합니다(`VECTIO_URL`이 설정된 터미널에서 실행).
+등록 스크립트가 빠른 동작(`~/Library/Services/Vectio로 공유.workflow`)을 직접 만듭니다. Automator를 열 필요가 없습니다.
+터미널에서 소스 폴더로 이동한 뒤, 쓰는 쪽 하나만 실행합니다.
 
 ```bash
-mkdir -p ~/.config/vectio && printf 'export VECTIO_URL=%s\n' "$VECTIO_URL" > ~/.config/vectio/env
+cd ~/varius/Vectio
 ```
 
-```bash
-mkdir -p ~/.local/bin && cp deploy/macos-share.sh ~/.local/bin/vectio-share && chmod +x ~/.local/bin/vectio-share
-```
+- **CLI(`vectio`)로 연결**: [3. CLI 설치](#3-cli-설치-선택)를 마친 경우. 빠른 동작은 터미널 환경변수를 받지 못하므로 허브 주소를
+  `~/.config/vectio/env`에 저장하고, 실행용 스크립트를 `~/.local/bin/vectio-share`에 복사합니다.
 
-1. **Automator**를 열고 새 문서 > **빠른 동작**을 고릅니다.
-2. 상단 설정을 "**파일 또는 폴더**" 항목을 받음, 위치 "**Finder.app**"으로 맞춥니다.
-3. **셸 스크립트 실행**을 끌어 놓고, 셸 `/bin/sh`, 입력 전달 방식을 "**인자로**"로 바꿉니다.
-4. 스크립트 내용을 아래 한 줄로 바꿉니다.
+  ```bash
+  sh deploy/macos-quick-action.sh --url http://martin-server:18080
+  ```
 
-   ```sh
-   "$HOME/.local/bin/vectio-share" "$@"
-   ```
+- **데스크톱 앱으로 연결**: [5. 데스크톱 앱 설치](#5-데스크톱-앱-설치-선택)로 `Vectio.app`을 `응용 프로그램`에 넣은 경우.
+  CLI가 없어도 되고, 허브 주소는 앱에 저장한 값을 씁니다(앱을 한 번 실행해 주소를 저장해 두어야 합니다).
 
-5. `Vectio로 공유`라는 이름으로 저장합니다. Finder에서 파일 우클릭 > 빠른 동작 > **Vectio로 공유**.
-   처음에는 시스템 설정 > 알림에서 스크립트 편집기(또는 Automator) 알림을 허용해야 결과가 보일 수 있습니다.
+  ```bash
+  sh deploy/macos-quick-action.sh --app
+  ```
 
-`vectio`가 PATH에 없는 위치에 있으면 스크립트 앞에 `VECTIO_BIN=/전체/경로/vectio`를 붙입니다.
+사용: Finder에서 파일(여러 개 가능)을 우클릭 > **빠른 동작** > **Vectio로 공유**. 결과는 macOS 알림으로 뜹니다.
+
+- 메뉴에 보이지 않으면 Finder를 다시 시작합니다(`killall Finder`). 그래도 없으면 시스템 설정 > 일반 > 로그인 항목 및 확장 프로그램 >
+  확장 프로그램 > **Finder**(macOS 버전에 따라 "빠른 동작")에서 **Vectio로 공유**를 켭니다. 우클릭 > 빠른 동작 > **사용자화...**에서도 켤 수 있습니다.
+- 처음 공유할 때 알림이 안 보이면 시스템 설정 > 알림에서 **스크립트 편집기** 알림을 허용합니다(알림은 `osascript`로 띄웁니다).
+- `vectio`를 기본 위치(`~/.cargo/bin`, Homebrew, `~/.local/bin`) 밖에 설치했다면 `~/.config/vectio/env`에
+  `export VECTIO_BIN=/전체/경로/vectio` 줄을 추가합니다.
+- 허브 주소를 바꾸려면 같은 명령을 새 주소로 다시 실행합니다. 삭제: `sh deploy/macos-quick-action.sh --uninstall`
 
 ## 5. 데스크톱 앱 설치 (선택)
 
