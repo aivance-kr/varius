@@ -17,6 +17,8 @@ tauri-build.workspace = true
 
 [dependencies]
 vectio-core.workspace = true
+# 파일 경로 인자로 실행했을 때 화면 없이 올리는 `share` 로직을 재사용한다
+vectio-cli.workspace = true
 futures-util.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -5015,6 +5015,7 @@ dependencies = [
  "tauri-plugin-notification",
  "tempfile",
  "tokio",
+ "vectio-cli",
  "vectio-core",
 ]
 

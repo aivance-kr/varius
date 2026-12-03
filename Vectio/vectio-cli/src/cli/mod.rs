@@ -5,7 +5,7 @@ pub mod download;
 mod list;
 mod pull;
 mod push;
-mod share;
+pub mod share;
 
 use std::{
     fmt,

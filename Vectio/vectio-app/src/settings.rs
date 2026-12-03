@@ -12,6 +12,27 @@ use tauri::Url;
 /// 설정 파일 이름.
 pub const FILE_NAME: &str = "settings.json";
 
+/// `tauri.conf.json`의 `identifier`. 설정 디렉터리 이름이며 Tauri 없이 경로를 구할 때 쓴다.
+pub const APP_IDENTIFIER: &str = "kr.aivance.vectio";
+
+/// Tauri 앱 핸들 없이 구한 설정 디렉터리. Tauri의 `app_config_dir`와 같은 위치다.
+///
+/// 창을 띄우지 않는 `share` 모드가 같은 설정 파일을 읽을 때 쓴다.
+pub fn config_dir() -> Option<std::path::PathBuf> {
+    use std::{env, path::PathBuf};
+    let base = if cfg!(windows) {
+        env::var_os("APPDATA").map(PathBuf::from)?
+    } else if cfg!(target_os = "macos") {
+        PathBuf::from(env::var_os("HOME")?).join("Library/Application Support")
+    } else {
+        env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?
+    };
+    Some(base.join(APP_IDENTIFIER))
+}
+
 /// 앱 설정. 클립보드 내용 같은 민감한 값은 넣지 않는다.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
@@ -87,6 +108,12 @@ pub fn remote_pattern(url: &Url) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 설정_디렉터리_이름은_tauri_식별자와_같다() {
+        let conf = include_str!("../tauri.conf.json");
+        assert!(conf.contains(&format!("\"identifier\": \"{APP_IDENTIFIER}\"")));
+    }
 
     #[test]
     fn 주소_정규화() {
