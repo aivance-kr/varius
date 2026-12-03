@@ -94,7 +94,7 @@ async fn 주소_설정_없음() {
 
 #[tokio::test]
 async fn 잘못된_주소() {
-    for url in ["ubuntu-server:8080", "ftp://127.0.0.1", "http://", "abc"] {
+    for url in ["martin-server:8080", "ftp://127.0.0.1", "http://", "abc"] {
         let stderr = failure(list(Some(url), &[])).await;
         assert!(stderr.contains("VECTIO_URL"), "{url}: {stderr}");
     }

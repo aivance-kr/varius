@@ -153,7 +153,7 @@ async fn 상대_주소() {
 
 #[tokio::test]
 async fn 호스트() {
-    let s = TestServer::with(|c| c.allow_hosts = vec!["ubuntu-server".to_string()]).await;
+    let s = TestServer::with(|c| c.allow_hosts = vec!["martin-server".to_string()]).await;
     let good = s.addr.to_string();
     for host in ["evil.com", "", "127.0.0.1:1", "\u{ff}"] {
         assert_raw_denied(&raw_get(&s, &[host]).await, "HOST_NOT_ALLOWED");
@@ -165,7 +165,7 @@ async fn 호스트() {
         assert!(["400", "403"].contains(&status(&two)), "{two}");
     }
 
-    for host in [good.as_str(), "ubuntu-server", "Ubuntu-Server."] {
+    for host in [good.as_str(), "martin-server", "Ubuntu-Server."] {
         assert_eq!(status(&raw_get(&s, &[host]).await), "200", "{host}");
     }
 }
@@ -325,13 +325,13 @@ async fn 공통_헤더() {
 
 #[tokio::test]
 async fn 프록시_헤더_무시() {
-    let s = TestServer::with(|c| c.allow_hosts = vec!["ubuntu-server".to_string()]).await;
+    let s = TestServer::with(|c| c.allow_hosts = vec!["martin-server".to_string()]).await;
     let response = raw(
         s.addr,
         &[
             "GET /api/v1/items HTTP/1.1",
             "Host: evil.com",
-            "X-Forwarded-Host: ubuntu-server",
+            "X-Forwarded-Host: martin-server",
             "X-Forwarded-For: 127.0.0.1",
         ],
     )
