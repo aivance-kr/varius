@@ -165,7 +165,7 @@ async fn 호스트() {
         assert!(["400", "403"].contains(&status(&two)), "{two}");
     }
 
-    for host in [good.as_str(), "martin-server", "Ubuntu-Server."] {
+    for host in [good.as_str(), "martin-server", "Martin-Server."] {
         assert_eq!(status(&raw_get(&s, &[host]).await), "200", "{host}");
     }
 }

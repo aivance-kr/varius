@@ -240,6 +240,13 @@ powershell -ExecutionPolicy Bypass -File .\deploy\windows-sendto.ps1 -Url "http:
 
 - 이미 `VECTIO_URL`을 등록했다면 `-Url`을 빼도 됩니다. `vectio.exe`가 PATH에 없으면 `-Exe C:\경로\vectio.exe`를 붙입니다.
 - 탐색기에서 파일(여러 개 가능)을 우클릭 > 추가 옵션 > 보내기 > **Vectio로 공유**. 바로가기는 최소화 창으로 실행되어 작업 표시줄에 잠깐 보일 수 있습니다.
+- 데스크톱 앱을 설치했다면 `-App`을 붙여 `vectio-app.exe`로 연결할 수 있습니다. 바로가기에 `--share`가 들어가며, 앱은 `vectio-app --share <파일>`로 실행되면 창 없이 올리고 끝납니다(콘솔 창도 뜨지 않음). 경로만 넘기면 올리지 않고 앱이 열립니다.
+  허브 주소는 앱 설정을 우선하고, 설정 파일이 없을 때만 `VECTIO_URL`을 씁니다(설정 파일이 손상됐으면 실패).
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\deploy\windows-sendto.ps1 -App
+  ```
+
 - 삭제: `powershell -ExecutionPolicy Bypass -File .\deploy\windows-sendto.ps1 -Uninstall`
 
 ### macOS: Finder 빠른 동작

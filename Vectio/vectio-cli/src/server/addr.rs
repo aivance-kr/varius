@@ -198,7 +198,7 @@ mod tests {
             "[::1]:8080",
             "localhost:8080",
             "martin-server",
-            "UBUNTU-server.:8080",
+            "MARTIN-server.:8080",
             "u.t.ts.net",
         ] {
             assert!(p().host_allowed(ok), "{ok}");
