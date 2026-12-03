@@ -159,7 +159,7 @@ HTTP 주소에서 이미지를 OS 클립보드로 바로 받고 싶을 때만 �
 서버에는 이미 빌드한 소스가 있으므로 `~/varius/Vectio`에서 PATH에 설치하고 주소를 등록합니다.
 
 ```bash
-cargo install --path . --locked
+cargo install --path vectio-cli --locked
 ```
 
 ```bash
@@ -191,7 +191,7 @@ Tailscale이 켜진 상태에서 아래를 PowerShell에서 진행합니다. Win
    ```powershell
    git clone https://github.com/aivance-kr/varius.git $HOME\varius
    cd $HOME\varius\Vectio
-   cargo install --path . --locked
+   cargo install --path vectio-cli --locked
    ```
 
 5. 서버 주소를 등록하고 **PowerShell 창을 닫았다가 새로 엽니다**.
@@ -220,6 +220,50 @@ Tailscale이 켜진 상태에서 아래를 PowerShell에서 진행합니다. Win
 > Windows에서는 `--clipboard`나 파일 경로 인자를 쓰세요. PowerShell 7.4 이상은 파이프가 안전합니다.
 
 전체 명령은 [`README.md`의 CLI 명령](README.md#cli-명령)을 보세요.
+
+## 4. 우클릭으로 파일 공유 (선택)
+
+`vectio <파일 경로>`(또는 `vectio share <파일>...`)는 화면 없이 파일을 올리고 OS 알림으로 결과만 알립니다.
+이 기능을 탐색기·Finder 우클릭 메뉴에 연결합니다. 먼저 [3. CLI 설치](#3-cli-설치-선택)와 `VECTIO_URL` 등록을 끝내세요.
+알림을 끄려면 `VECTIO_NO_NOTIFY=1`을 지정합니다.
+
+### Windows: 보내기 > Vectio로 공유
+
+PowerShell에서 실행합니다. `vectio.exe`가 PATH에 있어야 하고, 주소는 사용자 환경변수 `VECTIO_URL`로 저장됩니다.
+
+```powershell
+.\deploy\windows-sendto.ps1 -Url "http://ubuntu-server:18080"
+```
+
+- 이미 `VECTIO_URL`을 등록했다면 `-Url`을 빼도 됩니다. `vectio.exe`가 PATH에 없으면 `-Exe C:\경로\vectio.exe`를 붙입니다.
+- 탐색기에서 파일(여러 개 가능)을 우클릭 > 추가 옵션 > 보내기 > **Vectio로 공유**. 바로가기는 최소화 창으로 실행되어 작업 표시줄에 잠깐 보일 수 있습니다.
+- 삭제: `.\deploy\windows-sendto.ps1 -Uninstall`
+
+### macOS: Finder 빠른 동작
+
+빠른 동작은 터미널 환경변수를 받지 못하므로 허브 주소를 설정 파일에 한 번 저장합니다(`VECTIO_URL`이 설정된 터미널에서 실행).
+
+```bash
+mkdir -p ~/.config/vectio && printf 'export VECTIO_URL=%s\n' "$VECTIO_URL" > ~/.config/vectio/env
+```
+
+```bash
+mkdir -p ~/.local/bin && cp deploy/macos-share.sh ~/.local/bin/vectio-share && chmod +x ~/.local/bin/vectio-share
+```
+
+1. **Automator**를 열고 새 문서 > **빠른 동작**을 고릅니다.
+2. 상단 설정을 "**파일 또는 폴더**" 항목을 받음, 위치 "**Finder.app**"으로 맞춥니다.
+3. **셸 스크립트 실행**을 끌어 놓고, 셸 `/bin/sh`, 입력 전달 방식을 "**인자로**"로 바꿉니다.
+4. 스크립트 내용을 아래 한 줄로 바꿉니다.
+
+   ```sh
+   "$HOME/.local/bin/vectio-share" "$@"
+   ```
+
+5. `Vectio로 공유`라는 이름으로 저장합니다. Finder에서 파일 우클릭 > 빠른 동작 > **Vectio로 공유**.
+   처음에는 시스템 설정 > 알림에서 스크립트 편집기(또는 Automator) 알림을 허용해야 결과가 보일 수 있습니다.
+
+`vectio`가 PATH에 없는 위치에 있으면 스크립트 앞에 `VECTIO_BIN=/전체/경로/vectio`를 붙입니다.
 
 ## 서버 설정 (선택)
 

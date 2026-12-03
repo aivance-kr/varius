@@ -67,6 +67,7 @@ CLI는 선택 기능입니다. 설치와 `VECTIO_URL` 등록은 [3. CLI 설치 (
 | 파일 보내기 | `vectio push ./build.tar.gz` |
 | 이미지를 파이프로 보내기 | `cat shot.png \| vectio push` |
 | OS 클립보드 보내기 | `vectio push --clipboard` |
+| 화면 없이 파일 올리고 알림만 받기 | `vectio share ./a.zip` 또는 `vectio ./a.zip` |
 | 최신 텍스트 출력 | `vectio pull` |
 | 최신 텍스트를 macOS 클립보드로 | `vectio pull \| pbcopy` |
 | 최신 항목을 OS 클립보드로 | `vectio pull --clipboard` |
@@ -78,6 +79,7 @@ CLI는 선택 기능입니다. 설치와 `VECTIO_URL` 등록은 [3. CLI 설치 (
   강제로 지정하려면 `--file <경로>` 또는 `--text <값>`을 씁니다.
 - `pull --file`은 공백 든 이름(`Tab 1 widget.png`)을 따옴표 없이 적어도 받습니다. 공백이 두 칸 이상 이어진 이름만 따옴표로 감쌉니다.
   저장할 때는 공백을 `_`로 바꿔 바로 쓸 수 있게 합니다(`Tab_1_widget.png`).
+- `share`(경로만 넘겨도 같음)는 출력 없이 올리고 OS 알림으로 결과를 알립니다. 탐색기 보내기·Finder 빠른 동작 연결은 [SETUP.md](SETUP.md#4-우클릭으로-파일-공유-선택)를 보세요.
 - `--clipboard`는 macOS·Windows에서 지원하고, 디스플레이가 없는 우분투 서버에서는 지원하지 않습니다.
 
 > API 키나 비밀번호를 명령 인자로 넘기면 셸 기록과 프로세스 목록에 남습니다.
@@ -121,18 +123,19 @@ CLI는 선택 기능입니다. 설치와 `VECTIO_URL` 등록은 [3. CLI 설치 (
 
 ### 확인함
 
-- macOS(arm64): `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `cargo build --release` 모두 통과.
+- macOS(arm64): `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `cargo build --release` 모두 통과
+  (2026-12-03 Cargo 워크스페이스 구조로 재확인).
 - 1GiB 파일 업로드·다운로드(릴리스 바이너리, 루프백): SHA-256 일치. 0.5초 간격 RSS 최댓값은 서버 약 15MB, CLI 약 14MB이고
   100MB 전송(서버 약 9MB)과 차이가 64MB 미만이라 파일 크기에 비례해 메모리를 쓰지 않습니다.
 - Docker `rust:1.89`(Linux, 최소 Rust 버전): `cargo test`와 `cargo build --release` 통과.
   디스플레이가 없는 컨테이너에서 `push --clipboard`는 `OS 클립보드를 열 수 없습니다` 안내와 함께 종료 코드 1로 끝납니다.
-  - `tests/deploy.rs`는 `install.sh`가 root 실행을 거부하므로 컨테이너에서 root가 아닌 사용자로 실행해야 통과합니다.
+  - `vectio-cli/tests/deploy.rs`는 `install.sh`가 root 실행을 거부하므로 컨테이너에서 root가 아닌 사용자로 실행해야 통과합니다.
 
 ### 미확인 (실제 환경 필요)
 
 아래는 확인하지 못했습니다. 사용 중 문제가 생기면 이 목록을 먼저 의심하세요.
 
-- Windows 빌드와 클립보드(`--clipboard`)
+- Windows 빌드와 클립보드(`--clipboard`), `deploy/windows-sendto.ps1`·토스트 알림, macOS 빠른 동작·알림 표시
 - 우분투 서버 systemd 서비스의 재부팅 후 자동 시작
 - 실서버에서 격리 설정(`ProtectSystem=strict` 등)을 적용한 유닛의 기동. Docker `ubuntu:24.04` + systemd에서 가짜 `tailscale`(유닉스 소켓)과
   가짜 바이너리로 데이터 디렉터리 쓰기, 홈·`/etc` 읽기 전용, 소켓 접속만 확인했습니다

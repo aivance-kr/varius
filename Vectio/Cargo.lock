@@ -2256,14 +2256,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "vectio"
+name = "vectio-cli"
 version = "0.1.0"
 dependencies = [
- "arboard",
  "axum",
  "clap",
  "futures-util",
- "image",
  "reqwest",
  "rust-embed",
  "serde",
@@ -2273,6 +2271,21 @@ dependencies = [
  "tokio-util",
  "unicode-normalization",
  "uuid",
+ "vectio-core",
+]
+
+[[package]]
+name = "vectio-core"
+version = "0.1.0"
+dependencies = [
+ "arboard",
+ "futures-util",
+ "image",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "unicode-normalization",
 ]
 
 [[package]]
