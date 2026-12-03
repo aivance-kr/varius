@@ -133,6 +133,7 @@ IP가 바뀌어도 유효하고 입력하기 쉽다. 호스트명은 환경마�
 | `vectio pull --clipboard` | 가장 최근 텍스트 또는 이미지 항목을 OS 클립보드에 넣기 |
 | `vectio pull` | **가장 최근 텍스트** 항목을 `stdout`으로 출력 |
 | `vectio list` | 항목 목록 출력 |
+| `vectio share <파일>...` / `vectio <파일>` | 화면 없이 업로드 후 OS 알림으로 결과 표시(`VECTIO_NO_NOTIFY`로 끔). `deploy/windows-sendto.ps1`·`deploy/macos-share.sh`가 연결 |
 | `vectio pull --file build.tar.gz` | 이름으로 파일을 내려받기 |
 
 - **`stdin` 자동 감지**: `std::io::IsTerminal`로 판별한다. 우선순위는 ① `--clipboard` ② 위치 인자 ③ `stdin` 순이다.
