@@ -121,12 +121,13 @@ CLI는 선택 기능입니다. 설치와 `VECTIO_URL` 등록은 [3. CLI 설치 (
 
 ### 확인함
 
-- macOS(arm64): `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `cargo build --release` 모두 통과.
+- macOS(arm64): `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `cargo build --release` 모두 통과
+  (2026-12-03 Cargo 워크스페이스 구조로 재확인).
 - 1GiB 파일 업로드·다운로드(릴리스 바이너리, 루프백): SHA-256 일치. 0.5초 간격 RSS 최댓값은 서버 약 15MB, CLI 약 14MB이고
   100MB 전송(서버 약 9MB)과 차이가 64MB 미만이라 파일 크기에 비례해 메모리를 쓰지 않습니다.
 - Docker `rust:1.89`(Linux, 최소 Rust 버전): `cargo test`와 `cargo build --release` 통과.
   디스플레이가 없는 컨테이너에서 `push --clipboard`는 `OS 클립보드를 열 수 없습니다` 안내와 함께 종료 코드 1로 끝납니다.
-  - `tests/deploy.rs`는 `install.sh`가 root 실행을 거부하므로 컨테이너에서 root가 아닌 사용자로 실행해야 통과합니다.
+  - `vectio-cli/tests/deploy.rs`는 `install.sh`가 root 실행을 거부하므로 컨테이너에서 root가 아닌 사용자로 실행해야 통과합니다.
 
 ### 미확인 (실제 환경 필요)
 
@@ -138,7 +139,7 @@ CLI는 선택 기능입니다. 설치와 `VECTIO_URL` 등록은 [3. CLI 설치 (
   가짜 바이너리로 데이터 디렉터리 쓰기, 홈·`/etc` 읽기 전용, 소켓 접속만 확인했습니다
 - LAN 등 tailnet 밖에서 Tailscale IP로 보낸 패킷의 거부
 - `tailscale serve` 경유 시 `Host`·`Origin` 값, SSE 즉시 전달, 1GB 업로드
-- Android 폰(Tailscale 앱 + Chrome)과 그 외 모바일 브라우저, Safari, Firefox에서의 웹 UI 동작
+- Safari, Firefox에서의 웹 UI 동작
 
 ## 개발
 

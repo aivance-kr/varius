@@ -41,7 +41,7 @@ Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 �
 | `tokio` | `full` | 비동기 I/O(`tokio::fs::File`), 만료 파일 백그라운드 삭제(`tokio::time::interval`) |
 | `tokio-util` | `io` | 파일 스트림(`ReaderStream`)을 응답 바디로 메모리 부하 없이 직결 |
 | `reqwest` | `multipart`, `stream` | CLI에서 파일을 메모리에 다 올리지 않고 디스크에서 바로 스트리밍 전송 |
-| `rust-embed` | — | `assets/index.html`을 컴파일 시 바이너리에 포함해 단일 실행 파일로 빌드 |
+| `rust-embed` | — | 루트 `web-ui/index.html`을 컴파일 시 바이너리에 포함해 단일 실행 파일로 빌드 |
 | `arboard` | `wayland-data-control` | CLI에서 OS 클립보드의 텍스트·이미지 읽기/쓰기 |
 | `image` | `png`(기본 features 끔) | 클립보드 RGBA ↔ PNG 변환 |
 | `futures-util` | — | 스트림 변환(`TryStreamExt::map_err` 등) |
@@ -51,11 +51,11 @@ Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 �
 | `uuid` | `v4`, `v7` | 항목 ID(v7), CSP nonce(v4) |
 | `tempfile` | — | CLI 다운로드 임시 파일, 테스트 임시 디렉터리 |
 
-`Cargo.toml` 의존성 기준(2026-12-01에 `cargo check`로 macOS arm64에서 컴파일을 확인.
+루트 `Cargo.toml`의 `[workspace.dependencies]` 기준(2026-12-01에 `cargo check`로 macOS arm64에서 컴파일을 확인.
 Linux 빌드는 Docker `rust:1.89`에서 확인, Windows 빌드는 미검증):
 
 ```toml
-[dependencies]
+[workspace.dependencies]
 arboard = { version = "3.7.0", features = ["wayland-data-control"] }
 axum = { version = "0.8.9", features = ["multipart", "macros"] }
 clap = { version = "4.6.10", features = ["derive"] }
@@ -72,10 +72,12 @@ unicode-normalization = "0.1.26"
 uuid = { version = "1.29.3", features = ["v4", "v7"] }
 ```
 
-- 패키지·바이너리 이름은 소문자 `vectio`, 에디션은 2024, 최소 Rust 버전은 1.89(`uuid`와 표준 라이브러리 `File::try_lock` 기준).
+- Cargo 워크스페이스다. 버전·에디션·최소 Rust 버전과 의존성 버전은 루트 `Cargo.toml`의 `[workspace.package]`·`[workspace.dependencies]`에서
+  한 번만 정하고, 각 크레이트는 `xxx.workspace = true`로 가져온다. 크레이트별로 실제 쓰는 의존성만 선언한다.
+- 바이너리 이름은 소문자 `vectio`(패키지 `vectio-cli`), 에디션은 2024, 최소 Rust 버전은 1.89(`uuid`와 표준 라이브러리 `File::try_lock` 기준).
 - 실행 파일이므로 `Cargo.lock`을 커밋하고 `target/`은 gitignore한다.
 - `reqwest` 기본 TLS가 `aws-lc-sys`를 끌어오므로 빌드에 C 컴파일러가 필요하다.
-- 웹 UI는 `assets/index.html` 한 파일(바닐라 HTML/CSS/JS)로 유지한다. 프런트엔드 빌드 도구를 들이지 않고,
+- 웹 UI는 루트 `web-ui/index.html` 한 파일(바닐라 HTML/CSS/JS)로 유지한다. 프런트엔드 빌드 도구를 들이지 않고,
   외부 CDN에 의존하지 않는다.
 - 위 목록 밖의 크레이트는 필요해진 시점에 이유를 밝히고 추가한다.
 
@@ -174,18 +176,33 @@ IP가 바뀌어도 유효하고 입력하기 쉽다. 호스트명은 환경마�
 
 ```
 Vectio/
-├── Cargo.toml
+├── Cargo.toml          # [workspace] members = ["vectio-core", "vectio-cli"], 공용 의존성 버전
+├── Cargo.lock
 ├── README.md           # 소개·사용법
 ├── SETUP.md            # 설치 가이드
-├── assets/index.html   # rust-embed로 포함되는 웹 UI
+├── web-ui/index.html   # vectio-cli가 rust-embed로 포함하는 웹 UI
 ├── deploy/             # install.sh, serve.sh, vectio.service.in, vectio.env.example
 ├── docs/               # 설계 문서
-├── src/
-│   ├── main.rs         # clap 진입점, 서브커맨드 분기
-│   ├── cli/            # push / pull / list, OS 클립보드
-│   └── server/         # 라우터, 핸들러, SSE, 저장소, 만료 정리
-└── tests/              # 통합 테스트
+├── vectio-core/        # 라이브러리 크레이트
+│   └── src/
+│       ├── client.rs   # 허브 API 클라이언트(reqwest): 목록, 업로드, 원본, 삭제, SSE 구독
+│       ├── clipboard.rs# OS 클립보드(arboard) 트레이트·구현, RGBA ↔ PNG
+│       ├── model.rs    # API JSON 타입
+│       ├── names.rs / sniff.rs / units.rs  # 파일명 정리, 이미지 판별, 크기·기간
+│       └── error.rs    # 라이브러리 오류(vectio_core::Error)
+└── vectio-cli/         # 바이너리 크레이트(실행 파일 vectio, 테스트용 lib vectio_cli)
+    ├── src/
+    │   ├── main.rs     # 진입점
+    │   ├── cli/        # clap 명령 분기, push / pull / list, --clipboard 흐름, 다운로드 저장
+    │   └── server/     # 라우터, 핸들러, SSE, 저장소, 만료 정리, 웹 UI 서빙
+    └── tests/          # 통합 테스트(실제 서버를 띄움)
 ```
+
+- `vectio-core`는 axum·clap·tokio에 의존하지 않는다. 서버가 아닌 다른 클라이언트(GUI 등)가 그대로 가져다 쓸 수 있게
+  HTTP 클라이언트·모델·클립보드만 둔다. 오류는 메시지 하나를 담은 `vectio_core::Error`이고,
+  `vectio-cli`는 `From<vectio_core::Error> for CliError`로 실행 오류(종료 코드 1)로 바꾼다.
+- 서버(`vectio-cli/src/server`)도 `vectio_core::{model, names, sniff, units}`를 쓴다. API 타입은 한 곳에만 둔다.
+- `cargo install`은 `cargo install --path vectio-cli --locked`로 한다. 빌드 산출물은 루트 `target/release/vectio`다.
 
 ## 구현 규칙
 
@@ -323,7 +340,7 @@ cargo build --release
   이미지 시그니처 판별, 허용되지 않은 `Host`·`Origin` 거부, NFD 한글 파일명, Windows 예약 파일명,
   `push` 인자의 파일/텍스트 판별, `pull` 출력의 원본 일치(바이트 단위).
 - 테스트가 Tailscale 설치나 로그인 상태에 의존하지 않게 한다.
-- `tests/deploy.rs`는 `install.sh`가 root 실행을 거부하므로 root가 아닌 사용자로 실행해야 통과한다(Docker에서도 마찬가지).
+- `vectio-cli/tests/deploy.rs`는 `install.sh`가 root 실행을 거부하므로 root가 아닌 사용자로 실행해야 통과한다(Docker에서도 마찬가지).
 - OS 클립보드는 트레이트로 분리해 디스플레이 없는 환경에서도 테스트가 통과하게 한다.
 - 한 OS에서의 통과로 다른 OS를 검증했다고 보지 않는다. 릴리스 전 macOS, Windows, 우분투에서 각각 네이티브로
   빌드·테스트하고 `--clipboard`는 macOS와 Windows에서 실제로 확인한다.

@@ -159,7 +159,7 @@ HTTP 주소에서 이미지를 OS 클립보드로 바로 받고 싶을 때만 �
 서버에는 이미 빌드한 소스가 있으므로 `~/varius/Vectio`에서 PATH에 설치하고 주소를 등록합니다.
 
 ```bash
-cargo install --path . --locked
+cargo install --path vectio-cli --locked
 ```
 
 ```bash
@@ -191,7 +191,7 @@ Tailscale이 켜진 상태에서 아래를 PowerShell에서 진행합니다. Win
    ```powershell
    git clone https://github.com/aivance-kr/varius.git $HOME\varius
    cd $HOME\varius\Vectio
-   cargo install --path . --locked
+   cargo install --path vectio-cli --locked
    ```
 
 5. 서버 주소를 등록하고 **PowerShell 창을 닫았다가 새로 엽니다**.
