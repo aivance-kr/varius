@@ -25,20 +25,26 @@ pub struct ShareArgs {
     paths: Vec<PathBuf>,
 }
 
-/// 파일을 차례로 올리고 요약을 알림으로 띄운다. 하나라도 실패하면 오류다.
+/// `VECTIO_URL`의 허브에 파일을 올리고 결과를 알림으로 띄운다.
 pub async fn run(args: ShareArgs) -> Result<(), CliError> {
-    let client = match Client::from_env() {
-        Ok(client) => client,
+    match Client::from_env() {
+        Ok(client) => upload(&args.paths, &client).await,
         Err(e) => {
             notify(&format!("{TITLE} 업로드 실패"), &e.to_string());
-            return Err(e.into());
+            Err(e.into())
         }
-    };
-    let total = args.paths.len();
+    }
+}
+
+/// 파일을 차례로 올리고 요약을 알림으로 띄운다. 하나라도 실패하면 오류다.
+///
+/// 데스크톱 앱처럼 허브 주소를 다른 곳에서 읽는 호출자가 쓰도록 공개한다.
+pub async fn upload(paths: &[PathBuf], client: &Client) -> Result<(), CliError> {
+    let total = paths.len();
     let mut sent = Vec::new();
     let mut failures = Vec::new();
-    for path in &args.paths {
-        match push::push_file(path, &client).await {
+    for path in paths {
+        match push::push_file(path, client).await {
             Ok(item) => sent.push(push::report(&item)),
             Err(e) => failures.push(e.to_string()),
         }
@@ -62,6 +68,11 @@ pub async fn run(args: ShareArgs) -> Result<(), CliError> {
 
 /// 첫 인자가 서브커맨드가 아니고 모든 인자가 존재하는 경로이면 `share`로 본다.
 pub fn from_bare_paths(args: &[OsString]) -> Option<ShareArgs> {
+    bare_paths(args).map(|paths| ShareArgs { paths })
+}
+
+/// [`from_bare_paths`]와 같은 판정으로 경로 목록만 돌려준다.
+pub fn bare_paths(args: &[OsString]) -> Option<Vec<PathBuf>> {
     const RESERVED: [&str; 5] = ["serve", "push", "pull", "list", "share"];
     let first = args.first()?;
     let text = first.to_string_lossy();
@@ -69,10 +80,7 @@ pub fn from_bare_paths(args: &[OsString]) -> Option<ShareArgs> {
         return None;
     }
     let paths: Vec<PathBuf> = args.iter().map(PathBuf::from).collect();
-    paths
-        .iter()
-        .all(|p| p.exists())
-        .then_some(ShareArgs { paths })
+    paths.iter().all(|p| p.exists()).then_some(paths)
 }
 
 /// 알림을 띄운다. 알림이 안 떠도 업로드 결과는 바뀌지 않으므로 실패는 `stderr`에만 남긴다.
