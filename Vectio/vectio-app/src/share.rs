@@ -8,9 +8,12 @@
 use std::{env, ffi::OsString};
 
 use vectio_cli::cli::share;
-use vectio_core::client::{Client, URL_ENV};
+use vectio_core::{
+    client::{Client, URL_ENV},
+    settings::saved_server,
+};
 
-use crate::settings::{FILE_NAME, Settings, config_dir, parse_server_url};
+use crate::settings::{parse_server_url, settings_path};
 
 /// 공유 모드를 켜는 인자.
 pub const SHARE_FLAG: &str = "--share";
@@ -75,22 +78,18 @@ pub fn run_if_requested() -> Option<i32> {
     Some(i32::from(result.is_err()))
 }
 
-/// 설정 파일의 허브 주소로, 설정 파일이 없을 때만 `VECTIO_URL`로 접속한다.
+/// 설정 파일의 허브 주소로, 설정 파일에 주소가 없을 때만 `VECTIO_URL`로 접속한다.
 ///
 /// 설정 파일이 있는데 읽지 못하거나 주소가 잘못됐으면 환경변수로 넘어가지 않고 실패한다.
 /// 사용자가 정한 허브가 아닌 곳으로 파일이 올라가는 것을 막기 위해서다.
 fn hub_client() -> Result<Client, String> {
-    let settings = match config_dir() {
-        Some(dir) => Settings::load(&dir.join(FILE_NAME))
-            .map_err(|e| format!("앱 설정 파일을 읽지 못했습니다: {e}"))?,
-        None => Settings::default(),
+    let saved = match settings_path() {
+        Some(path) => saved_server(&path).map_err(|e| e.to_string())?,
+        None => None,
     };
-    match (&settings.server_url, settings.server()) {
-        (_, Some(url)) => Client::new(url.as_str()).map_err(|e| e.to_string()),
-        (Some(_), None) => {
-            Err("앱 설정의 허브 주소가 올바르지 않습니다. 앱에서 다시 입력하세요".to_string())
-        }
-        (None, None) => env_client(),
+    match saved {
+        Some(url) => Client::new(url.as_str()).map_err(|e| e.to_string()),
+        None => env_client(),
     }
 }
 
