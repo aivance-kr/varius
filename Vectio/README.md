@@ -14,9 +14,10 @@ Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 �
 - **클립보드 공유** — 텍스트와 이미지를 올리고 다른 기기에서 CLI나 웹 UI로 받습니다.
 - **웹 UI** — 설치 없이 브라우저로 업로드·다운로드하고, 새 항목은 SSE로 실시간 반영됩니다.
 - **CLI (선택)** — 터미널에서 올리고 받으며, 파이프(`stdin`) 입력을 지원합니다.
-- **데스크톱 앱 (선택)** — macOS·Windows에서 트레이에 상주하며 `Alt+V`(`Option+V`)로 창을 열고, 다른 기기에서 올린 항목을 알림으로 받고, HTTP 접속에서도 이미지를 버튼 하나로 복사합니다.
+- **데스크톱 앱 (선택)** — 명령 하나로 앱·CLI·우클릭 공유가 함께 설치되고, 허브 주소도 앱에서 한 번만 입력합니다. macOS·Windows에서 트레이에 상주하며 `Alt+V`(`Option+V`)로 창을 열고, 다른 기기에서 올린 항목을 알림으로 받고, HTTP 접속에서도 이미지를 버튼 하나로 복사합니다.
+- **우클릭 공유 (선택)** — 탐색기 보내기·Finder 빠른 동작의 **Vectio로 공유**로 화면 없이 올리고 OS 알림으로 결과를 받습니다.
 - **통합 타임라인** — 텍스트, 이미지, 파일을 모아 보여주며 CLI와 웹에서 올린 항목을 한 화면에 표시합니다.
-- **설치는 서버 한 대만** — 우분투 서버에서 systemd로 상주하고, 다른 기기는 브라우저로 접속합니다. CLI는 macOS, Windows, 우분투에서 선택적으로 씁니다.
+- **설치는 서버 한 대만** — 우분투 서버에서 systemd로 상주하고, 다른 기기는 브라우저로 접속합니다. Mac·Windows 앱(CLI·우클릭 포함)과 우분투 CLI는 선택입니다.
 - **자동 만료** — 보관 기간이 지난 파일을 백그라운드에서 삭제합니다.
 - **단일 실행 파일** — 웹 UI까지 바이너리 하나에 포함되어 별도 정적 파일이 필요 없습니다.
 
@@ -33,7 +34,7 @@ Tailscale 내부망에서 웹 브라우저와 CLI로 파일과 클립보드를 �
 ## 설치
 
 **Vectio는 우분투 서버 한 대에만 설치합니다.** 다른 기기(Windows PC, Mac, Android 폰)는 같은 tailnet에
-Tailscale만 켜고 브라우저로 접속합니다.
+Tailscale만 켜고 브라우저로 접속합니다. Mac·Windows에서 앱·CLI·우클릭 공유까지 쓰려면 `deploy/build-desktop` 스크립트 한 번으로 설치합니다.
 
 설치·접속·서버 설정·HTTPS·문제 해결은 [설치 가이드(`SETUP.md`)](SETUP.md)에 단계별로 있습니다.
 
@@ -119,7 +120,7 @@ CLI는 선택 기능입니다. Mac·Windows는 [앱 설치](SETUP.md#3-macwindow
 | [`serde`](https://docs.rs/serde), [`serde_json`](https://docs.rs/serde_json) | 메타데이터와 API 직렬화 |
 | [`uuid`](https://docs.rs/uuid) | 항목 ID |
 | [`tempfile`](https://docs.rs/tempfile) | 다운로드 임시 파일 |
-| [Tauri v2](https://v2.tauri.app/) (`tauri-plugin-notification`, `tauri-plugin-global-shortcut`) | 데스크톱 앱 창·트레이·알림·글로벌 단축키 |
+| [Tauri v2](https://v2.tauri.app/) (`tauri-plugin-notification`, `tauri-plugin-global-shortcut`) | 데스크톱 앱 창·트레이·알림·글로벌 단축키, CLI 동봉(sidecar), Windows 설치 파일(NSIS) |
 | [Tailscale](https://tailscale.com/) | 기기 간 암호화 네트워크 |
 
 ## 보안
