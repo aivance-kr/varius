@@ -326,10 +326,10 @@ sudo systemctl restart vectio
 |---|---|
 | 상태 | `systemctl status vectio` |
 | 로그 | `journalctl -u vectio -f` |
-| 갱신 | `cd ~/varius && git pull && cd Vectio && cargo build --release && deploy/install.sh && sudo systemctl daemon-reload && sudo systemctl restart vectio` |
+| 갱신 | `cd ~/varius && git pull && cd Vectio && cargo build --release && deploy/install.sh --render && sudo systemctl daemon-reload && sudo systemctl restart vectio` |
 | 삭제 | `sudo systemctl disable --now vectio` |
 
-> 갱신 명령의 `deploy/install.sh`는 유닛 파일을 다시 만들어 템플릿·`VECTIO_DATA_DIR` 변경을 반영합니다.
+> 갱신 명령의 `deploy/install.sh --render`는 유닛 파일만 다시 만들어 템플릿·`VECTIO_DATA_DIR` 변경을 반영합니다. 등록(`enable`)은 하지 않으므로 이미 등록된 서버에서 충돌 없이 돌아갑니다.
 
 서비스 없이 직접 실행하려면(설정 파일은 동일하게 읽습니다) 다음을 씁니다.
 
@@ -379,6 +379,7 @@ sudo tailscale serve --https=443 18080 off
 | 증상 | 확인 |
 |---|---|
 | `허브 주소가 없습니다` | 데스크톱 앱에 주소를 입력하지 않았고 `VECTIO_URL`도 없음. 앱에서 주소를 입력하거나 `VECTIO_URL` 설정 후 **새 셸·새 PowerShell 창**에서 실행 |
+| `deploy/install.sh`가 `Failed to enable unit: File /etc/systemd/system/vectio.service already exists` | 예전에 복사된 유닛 파일이 남아 있음. `sudo systemctl stop vectio; sudo rm -f /etc/systemd/system/vectio.service; sudo systemctl daemon-reload; cd ~/varius/Vectio && deploy/install.sh` |
 | 브라우저·CLI 접속이 안 됨 | 기기의 Tailscale이 켜져 있는지, 서버에서 `systemctl status vectio`가 `active (running)`인지 확인 |
 | 이름으로는 안 되고 `http://100.x.y.z:18080`은 됨 | MagicDNS 꺼짐, 또는 Android의 Private DNS 설정 영향. 관리 콘솔에서 MagicDNS를 확인 |
 | 이름으로 접속했는데 거부됨 | 접속에 쓴 이름이 `deploy/vectio.env`의 `VECTIO_ALLOW_HOSTS`에 없음. 짧은 이름과 전체 이름(`….ts.net`)은 별개라 둘 다 적고 `sudo systemctl restart vectio` |
