@@ -3,7 +3,7 @@
 # 빠른 동작은 터미널의 환경변수를 받지 못하므로 허브 주소를 설정 파일에서 읽는다.
 #
 #   설정:   mkdir -p ~/.config/vectio && printf 'export VECTIO_URL=%s\n' "$VECTIO_URL" > ~/.config/vectio/env
-#   설치:   SETUP.md의 "Finder 빠른 동작" 절차
+#   설치:   deploy/macos-quick-action.sh 가 이 파일을 ~/.local/bin/vectio-share 로 복사하고 빠른 동작을 만든다
 #
 # 인자: 올릴 파일 경로들. 결과는 macOS 알림으로 표시된다.
 set -eu

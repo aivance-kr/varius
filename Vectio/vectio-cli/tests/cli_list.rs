@@ -3,6 +3,7 @@
 mod common;
 
 use std::{
+    path::{Path, PathBuf},
     process::{Output, Stdio},
     time::Duration,
 };
@@ -15,21 +16,50 @@ use tokio::{
     time::timeout,
 };
 use vectio_cli::cli::CliError;
-use vectio_core::{client::Client, model::Kind};
+use vectio_core::{
+    client::Client,
+    model::Kind,
+    settings::{APP_IDENTIFIER, FILE_NAME},
+};
 
-/// `list`를 실행할 명령. 테스트를 실행한 환경의 설정은 쓰지 않는다.
+/// `list`를 실행할 명령. 테스트를 실행한 환경의 설정(`VECTIO_URL`, 앱 설정 파일)은 쓰지 않는다.
 fn list(url: Option<&str>, args: &[&str]) -> Command {
+    list_with_config(url, args, &empty_config())
+}
+
+/// 앱 설정 디렉터리의 기준 위치를 `config`로 바꾼 `list` 명령.
+fn list_with_config(url: Option<&str>, args: &[&str], config: &Path) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_vectio"));
     command
         .arg("list")
         .args(args)
         .env_remove("VECTIO_URL")
+        .env("HOME", config)
+        .env("APPDATA", config)
+        .env("XDG_CONFIG_HOME", config)
         .stdin(Stdio::null())
         .kill_on_drop(true);
     if let Some(url) = url {
         command.env("VECTIO_URL", url);
     }
     command
+}
+
+/// 앱 설정 파일이 없는 기준 위치(만들지 않는다).
+fn empty_config() -> PathBuf {
+    std::env::temp_dir().join("vectio-test-no-config")
+}
+
+/// `HOME`·`APPDATA`·`XDG_CONFIG_HOME`이 `base`일 때 앱 설정 파일을 쓴다.
+fn write_app_settings(base: &Path, content: &str) {
+    let dir = if cfg!(target_os = "macos") {
+        base.join("Library/Application Support")
+    } else {
+        base.to_path_buf()
+    };
+    let path = dir.join(APP_IDENTIFIER).join(FILE_NAME);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, content).unwrap();
 }
 
 async fn output(mut command: Command) -> Output {
@@ -93,8 +123,38 @@ async fn 주소_설정_없음() {
 }
 
 #[tokio::test]
+async fn 주소가_없으면_앱_설정의_주소를_쓴다() {
+    let server = TestServer::start().await;
+    let config = tempfile::tempdir().unwrap();
+    write_app_settings(
+        config.path(),
+        &format!(r#"{{"server_url":"{}/"}}"#, server.url),
+    );
+    assert_eq!(stdout(list_with_config(None, &[], config.path())).await, "");
+}
+
+#[tokio::test]
+async fn 환경변수가_앱_설정보다_우선한다() {
+    let server = TestServer::start().await;
+    let config = tempfile::tempdir().unwrap();
+    write_app_settings(config.path(), r#"{"server_url":"http://127.0.0.1:1/"}"#);
+    let command = list_with_config(Some(&server.url), &[], config.path());
+    assert_eq!(stdout(command).await, "");
+}
+
+#[tokio::test]
+async fn 앱_설정이_손상되면_실패한다() {
+    let config = tempfile::tempdir().unwrap();
+    for content in ["{not json", r#"{"server_url":"ftp://hub"}"#] {
+        write_app_settings(config.path(), content);
+        let stderr = failure(list_with_config(None, &[], config.path())).await;
+        assert!(stderr.contains("앱 설정"), "{stderr}");
+    }
+}
+
+#[tokio::test]
 async fn 잘못된_주소() {
-    for url in ["ubuntu-server:8080", "ftp://127.0.0.1", "http://", "abc"] {
+    for url in ["martin-server:8080", "ftp://127.0.0.1", "http://", "abc"] {
         let stderr = failure(list(Some(url), &[])).await;
         assert!(stderr.contains("VECTIO_URL"), "{url}: {stderr}");
     }

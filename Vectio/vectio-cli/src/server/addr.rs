@@ -150,7 +150,7 @@ mod tests {
     fn p() -> HostPolicy {
         policy(
             &["100.64.0.1:8080", "127.0.0.1:8080", "[::1]:8080"],
-            &["ubuntu-server", "u.t.ts.net"],
+            &["martin-server", "u.t.ts.net"],
         )
     }
 
@@ -197,8 +197,8 @@ mod tests {
             "127.0.0.1:8080",
             "[::1]:8080",
             "localhost:8080",
-            "ubuntu-server",
-            "UBUNTU-server.:8080",
+            "martin-server",
+            "MARTIN-server.:8080",
             "u.t.ts.net",
         ] {
             assert!(p().host_allowed(ok), "{ok}");
@@ -208,12 +208,12 @@ mod tests {
             "100.64.0.1:80",
             "127.0.0.1:9",
             "localhost",
-            "ubuntu-server:9",
+            "martin-server:9",
             "evil.com",
             "",
-            "a@ubuntu-server",
-            "ubuntu-server:",
-            "ubuntu-server:080800",
+            "a@martin-server",
+            "martin-server:",
+            "martin-server:080800",
         ] {
             assert!(!p().host_allowed(no), "{no}");
         }
@@ -227,19 +227,19 @@ mod tests {
             ".",
             ":8080",
             ".:8080",
-            "ubuntu-server..",
-            "ubuntu-server:+8080",
-            "ubuntu-server:-1",
-            "ubuntu-server: 8080",
-            "ubuntu-server:8080:8080",
-            " ubuntu-server",
-            "ubuntu-server.evil.com",
+            "martin-server..",
+            "martin-server:+8080",
+            "martin-server:-1",
+            "martin-server: 8080",
+            "martin-server:8080:8080",
+            " martin-server",
+            "martin-server.evil.com",
             "::1:8080",
             "[::1]",
             "[::1]8080",
             "[::1:8080",
             "[127.0.0.1]:8080",
-            "[ubuntu-server]:8080",
+            "[martin-server]:8080",
         ] {
             assert!(!p().host_allowed(no), "{no}");
         }
@@ -266,8 +266,8 @@ mod tests {
 
     #[test]
     fn 바인딩마다_포트가_다르면_짝이_맞아야_한다() {
-        let p = policy(&["100.64.0.1:8080", "127.0.0.1:9090"], &["ubuntu-server"]);
-        for ok in ["localhost:9090", "ubuntu-server:8080", "ubuntu-server:9090"] {
+        let p = policy(&["100.64.0.1:8080", "127.0.0.1:9090"], &["martin-server"]);
+        for ok in ["localhost:9090", "martin-server:8080", "martin-server:9090"] {
             assert!(p.host_allowed(ok), "{ok}");
         }
         for no in ["localhost:8080", "100.64.0.1:9090", "127.0.0.1:8080"] {
@@ -279,7 +279,7 @@ mod tests {
     fn 출처() {
         for ok in [
             "http://100.64.0.1:8080",
-            "http://ubuntu-server:8080",
+            "http://martin-server:8080",
             "https://u.t.ts.net",
             "https://u.t.ts.net:443",
             "http://localhost:8080",
@@ -289,17 +289,17 @@ mod tests {
         for no in [
             "null",
             "",
-            "https://ubuntu-server:8080",
+            "https://martin-server:8080",
             "https://100.64.0.1:8080",
             "http://evil.com",
-            "ftp://ubuntu-server",
-            "http://ubuntu-server:8080/x",
+            "ftp://martin-server",
+            "http://martin-server:8080/x",
             "http://",
             "https://",
             "https://localhost",
             "https://evil.com",
             "https://u.t.ts.net/",
-            "http://a@ubuntu-server:8080",
+            "http://a@martin-server:8080",
         ] {
             assert!(!p().origin_allowed(no), "{no}");
         }
