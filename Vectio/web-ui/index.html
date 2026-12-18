@@ -379,8 +379,17 @@ button:disabled { opacity: 0.5; cursor: default; }
       actions.append(dl);
     }
 
-    actions.append(button('삭제', 'danger', function () {
-      if (!window.confirm('이 항목을 삭제할까요?')) { return; }
+    // 데스크톱 앱(WebView)은 window.confirm이 항상 false라 페이지 안에서 두 번 눌러 확인한다.
+    var delTimer = null;
+    actions.append(button('삭제', 'danger', function (ev) {
+      var btn = ev.currentTarget;
+      if (!delTimer) {
+        btn.textContent = '한 번 더 눌러 삭제';
+        delTimer = setTimeout(function () { delTimer = null; btn.textContent = '삭제'; }, 3000);
+        return;
+      }
+      clearTimeout(delTimer);
+      delTimer = null;
       fetch(API + '/items/' + encodeURIComponent(item.id), { method: 'DELETE' }).then(function (r) {
         if (r.ok || r.status === 404) { entries.delete(item.id); render(); }
       });
