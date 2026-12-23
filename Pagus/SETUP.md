@@ -20,7 +20,7 @@
 - MySQL 8.0 이상
 - Composer 또는 서버에 업로드할 준비가 된 Composer 의존성
 - `public/`을 document root로 지정할 수 있는 호스팅(권장) 또는 document root 대체 배치가 가능한 호스팅
-- 가능하면 SSH 또는 호스팅 터미널(마이그레이션·시딩 실행용)
+- 가능하면 SSH 또는 호스팅 터미널(마이그레이션·운영자 계정 생성용)
 - Groq API 키(관리자 화면의 AI 카테고리 추천을 사용할 때)
 
 ### 가상서버(VPS) 환경
@@ -218,7 +218,7 @@ seo.aiCrawlersAllow = true
 
 ### 6.1 실행 위치
 
-마이그레이션과 시딩은 반드시 `composer.json`과 `spark`가 있는 Pagus 디렉터리에서 실행한다.
+마이그레이션과 운영자 계정 생성은 반드시 `composer.json`과 `spark`가 있는 Pagus 디렉터리에서 실행한다.
 
 ```bash
 cd ~/projects/varius/Pagus
@@ -238,49 +238,25 @@ php spark migrate
 php spark migrate:status
 ```
 
-`php spark migrate`는 테이블과 인덱스를 만들거나 변경한다. 운영자 계정은 다음 시딩 단계에서 생성한다. 새 버전의 소스를 배포할 때도 소스 파일을 교체한 뒤 같은 위치에서 `php spark migrate`를 실행한다.
+`php spark migrate`는 테이블과 인덱스를 만들거나 변경한다. 운영자 계정은 다음 단계에서 생성한다. 새 버전의 소스를 배포할 때도 소스 파일을 교체한 뒤 같은 위치에서 `php spark migrate`를 실행한다.
 
-### 6.3 운영자 이메일·비밀번호 설정
+### 6.3 운영자 계정 만들기
 
-최초 운영자 계정의 이메일과 비밀번호는 Pagus 디렉터리의 `.env`에서 수정한다.
-
-아래 이메일은 예시일 뿐이다. 실제로 사용할 이메일 주소로 직접 바꿔 입력한다.
-
-```dotenv
-PAGUS_ADMIN_EMAIL = 내가_사용할_운영자_이메일@example.com
-PAGUS_ADMIN_PASSWORD = 내가_사용할_12자_이상의_강한_비밀번호
-```
-
-이 값은 `app/Database/Seeds/RoleAndAdminSeeder.php`가 시딩할 때 읽는다.
-
-- `PAGUS_ADMIN_PASSWORD`는 12자 이상이어야 한다.
-- 비밀번호는 `password_hash()`로 해시되어 저장된다.
-- `PAGUS_ADMIN_EMAIL`은 로그인에 사용할 원하는 이메일 주소로 설정한다. 문서의 예시 주소를 그대로 사용할 필요가 없다.
-- `PAGUS_ADMIN_EMAIL`을 생략하면 코드의 기본 이메일이 사용되므로 운영 환경에서는 반드시 직접 설정한다.
-- 기존에 같은 이메일의 사용자가 있으면 시더는 계정을 새로 만들지 않는다. `.env`만 수정하고 다시 시딩해도 기존 이메일·비밀번호는 바뀌지 않는다.
-- 현재 웹 화면에는 운영자 이메일·비밀번호 변경 및 재설정 기능이 없다. 운영 계정 변경은 별도의 보안된 운영 절차를 마련한 뒤 수행한다.
-
-### 6.4 시딩 실행
-
-마이그레이션을 먼저 완료한 뒤 같은 Pagus 디렉터리에서 실행한다.
+마이그레이션을 먼저 완료한 뒤 Pagus 디렉터리에서 실행한다. 이메일은 로그인에 사용할 자신의 주소로 바꾼다.
 
 ```bash
-cd ~/projects/varius/Pagus
-php spark db:seed DatabaseSeeder
+php spark admin:create me@example.com
 ```
 
-`.env`를 수정하지 않고 한 번의 명령에만 계정 값을 지정하려면 다음처럼 실행한다.
+- 비밀번호는 명령이 무작위로 만들어 **한 번만** 출력한다. 비밀번호 관리자에 바로 저장한다.
+- 비밀번호를 `.env`나 명령 인자로 받지 않는다. 예시 값이 그대로 운영에 쓰이거나 셸 기록에 남는 일을 막기 위해서다.
+- 비밀번호를 잃어버리거나 교체할 때는 `--reset`을 붙여 다시 발급한다. 웹 화면에는 비밀번호 변경 기능이 없다.
 
 ```bash
-cd ~/projects/varius/Pagus
-PAGUS_ADMIN_EMAIL='내가_사용할_운영자_이메일@example.com' \
-PAGUS_ADMIN_PASSWORD='내가_사용할_12자_이상의_강한_비밀번호' \
-php spark db:seed DatabaseSeeder
+php spark admin:create me@example.com --reset
 ```
 
-`DatabaseSeeder`가 `RoleAndAdminSeeder`를 호출해 `admin` 역할과 운영자 계정을 만든다. 마이그레이션을 먼저 실행하지 않으면 `roles`·`users` 테이블이 없어 시딩할 수 없다.
-
-시딩 후 `/login`에서 로그인하고 `/admin`에 접근한다. `/admin`이 `/login`으로 이동하면 시딩 여부, 이메일, 비밀번호, 사용자 활성 상태를 확인한다.
+계정을 만든 뒤 `/login`에서 로그인하고 `/admin`에 접근한다. `/admin`이 `/login`으로 이동하면 이메일, 비밀번호, 사용자 활성 상태를 확인한다.
 
 ### 6.5 마이그레이션 되돌리기
 
@@ -401,11 +377,11 @@ composer install --no-dev --optimize-autoloader
 php spark key:generate
 php spark migrate:status
 php spark migrate
-php spark db:seed DatabaseSeeder
+php spark admin:create me@example.com
 mkdir -p writable/session writable/uploads/restaurants
 ```
 
-호스팅에서 Composer나 PHP CLI를 제공하지 않으면 배포 전에 같은 PHP 주 버전 환경에서 `composer install --no-dev --optimize-autoloader`를 실행해 `vendor/`를 함께 업로드한다. 그래도 `php spark migrate`와 `db:seed`를 실행할 SSH·터미널이 없다면 호스팅 업체에 CLI 실행 방법을 확인한 뒤 배포한다. SQL로 migration 테이블을 임의 조작하지 않는다.
+호스팅에서 Composer나 PHP CLI를 제공하지 않으면 배포 전에 같은 PHP 주 버전 환경에서 `composer install --no-dev --optimize-autoloader`를 실행해 `vendor/`를 함께 업로드한다. 그래도 `php spark migrate`와 `admin:create`를 실행할 SSH·터미널이 없다면 호스팅 업체에 CLI 실행 방법을 확인한 뒤 배포한다. SQL로 migration 테이블을 임의 조작하지 않는다.
 
 ### 9.4 웹호스팅 확인
 
@@ -456,8 +432,6 @@ database.default.username = pagus
 database.default.password = 운영_DB_비밀번호
 database.default.DBDriver = MySQLi
 database.default.port = 3306
-PAGUS_ADMIN_EMAIL = 내가_사용할_운영자_이메일@example.com
-PAGUS_ADMIN_PASSWORD = 내가_사용할_운영자_초기_비밀번호_12자_이상
 kakaolocal.apiKey = 운영_REST_API_키
 kakaomaps.jsKey = 운영_JavaScript_키
 ```
@@ -552,7 +526,7 @@ sudo chmod -R u=rwX,g=rwX,o= writable
 
 php spark migrate:status
 php spark migrate
-php spark db:seed DatabaseSeeder
+php spark admin:create me@example.com
 ```
 
 초기화 명령은 운영 DB 백업과 접속 정보를 확인한 뒤 한 번 실행한다. 배포 자동화에서는 migration을 동시에 여러 번 실행하지 않도록 잠금·단일 배포 작업을 사용한다.
@@ -580,7 +554,7 @@ php spark migrate:status
 php spark migrate
 ```
 
-시딩은 기존 계정과 데이터를 갱신하지 않으므로 매 배포마다 실행하지 않는다. 새 seed가 필요한 경우 변경 내용을 확인한 뒤 별도로 실행한다.
+운영자 계정은 최초 설치 때 한 번만 만든다. 배포 때 다시 만들지 않는다.
 
 ## 12. 문제 해결
 
