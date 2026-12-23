@@ -75,7 +75,7 @@ composer install
 cp env .env
 php spark key:generate
 php spark migrate
-PAGUS_ADMIN_PASSWORD='12자 이상인 초기 비밀번호' php spark db:seed DatabaseSeeder
+php spark admin:create me@example.com
 php spark serve
 ```
 
@@ -95,15 +95,13 @@ database.default.port = 3306
 kakaolocal.apiKey = 발급받은_Kakao_REST_API_키
 kakaomaps.jsKey = 발급받은_Kakao_JavaScript_키
 groq.apiKey = 발급받은_Groq_API_키
-PAGUS_ADMIN_EMAIL = admin@example.com
-PAGUS_ADMIN_PASSWORD = change-this-password
 # 선택: Google Search Console·Bing Webmaster Tools 소유 확인, AI 크롤러 허용 여부(기본 true)
 # seo.googleVerify = 발급받은_Google_Search_Console_인증코드
 # seo.bingVerify = 발급받은_Bing_Webmaster_인증코드
 # seo.aiCrawlersAllow = true
 ```
 
-일반 회원가입은 제공하지 않는다. `PAGUS_ADMIN_PASSWORD`를 환경변수로 전달한 뒤 seed를 실행해 운영자 계정을 최초 생성한다. 운영자 비밀번호와 후기 작성 비밀번호는 `password_hash()`로 저장하며, seed는 기존 운영자 계정을 갱신하지 않는다. 운영자 경로는 세션 기반 `AdminFilter`로 보호한다.
+일반 회원가입은 제공하지 않는다. 운영자 계정은 `php spark admin:create <이메일>`로 만들며, 무작위 비밀번호를 한 번만 출력한다(재발급은 `--reset`). 운영자 비밀번호와 후기 작성 비밀번호는 `password_hash()`로 저장한다. 운영자 경로는 세션 기반 `AdminFilter`로 보호한다.
 
 ## 검증
 
